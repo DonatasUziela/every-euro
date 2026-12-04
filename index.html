@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every Euro — Envelope budget</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#172d26;background:#f2f5ef;font-family:system-ui,sans-serif;line-height:1.5}
+body{margin:0}
+header{background:#173c30;color:#fff}
+.bar,main{max-width:980px;margin:auto;padding:20px 24px}
+.bar{font-size:1.2rem;font-weight:750}
+.mark{display:inline-grid;place-items:center;background:#d9f3a5;color:#173c30;border-radius:8px;width:33px;height:33px;margin-right:8px}
+main{padding-top:36px}
+h1,h2,p{margin:0} h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.05em;line-height:1.1} h2{font-size:1.3rem}
+.intro,small{color:#51645b}.intro{margin-top:8px}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0}
+.card,section{background:white;border:1px solid #dce5dc;border-radius:14px;padding:20px;min-width:0}
+.highlight{background:#e2f4c8;border-color:#cfe5b4}
+.highlight[data-status="over"]{background:#fce7df;border-color:#f1cbbd}
+label,.label{display:block;font-size:.9rem;font-weight:650}
+.total{display:block;font-size:clamp(1.25rem,3vw,2rem);font-weight:750;letter-spacing:-.04em;overflow-wrap:anywhere}
+small{display:block;margin-top:5px}
+input,button,select{font:inherit;border-radius:8px;min-height:42px}
+input,select{width:100%;border:1px solid #aebfb4;background:white;padding:7px 10px;color:inherit}
+input:focus,button:focus-visible,select:focus{outline:2px solid #447c56;outline-offset:2px}
+button{border:0;background:#205440;color:white;padding:8px 15px;font-weight:650;cursor:pointer}
+button:hover{background:#143c2d}
+button.secondary{background:#eef3ed;color:#173c30}
+#income{margin-top:6px;max-width:170px}
+section+section{margin-top:17px}
+form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:14px}
+form label:first-child{flex:2 1 165px}
+form label:nth-child(2){flex:1 1 125px}
+form input,form select{margin-top:5px}
+.rows{display:grid;gap:12px;margin:16px 0}
+.envelope{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;align-items:end;gap:12px;padding:13px;border:1px solid #e0e8df;border-radius:10px}
+.envelope input{margin-top:4px}
+.figure{min-width:0;align-self:center;overflow-wrap:anywhere}.figure output{font-weight:700}
+.negative{color:#a03928}
+.name{align-self:center;overflow-wrap:anywhere}
+.name strong{display:block}
+.history{padding:0;list-style:none;margin:12px 0 0}
+.history li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #dce5dc;padding:8px 0;overflow-wrap:anywhere}
+.history li button{flex:none}
+footer{padding:17px 0;color:#51645b;font-size:.9rem}
+@media(max-width:680px){.summary{grid-template-columns:1fr 1fr}.highlight{grid-column:1/-1}.envelope{grid-template-columns:1fr 1fr}.name{grid-column:1/-1}.bar,main{padding-left:15px;padding-right:15px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="mark" aria-hidden="true">€</span>Every Euro</div></header>
+<main>
+<h1>Monthly budget</h1>
+<p class="intro">Give every euro a job. Assign your income to envelopes until there’s €0 left to budget.</p>
+<div class="summary">
+<div class="card"><label for="income">Monthly income (€)</label><input id="income" data-money inputmode="decimal" value="0" aria-describedby="money-help"></div>
+<div class="card"><span class="label">Assigned</span><output id="assigned" class="total" aria-live="off"></output></div>
+<div class="card highlight" id="balance-card" role="status"><span class="label" id="balance-label">Left to budget</span><output id="balance" class="total"></output><small id="balance-note"></small></div>
+</div>
+<section aria-labelledby="envelopes-title">
+<h2 id="envelopes-title">Envelopes</h2>
+<small id="money-help">Use a comma or dot for cents.</small>
+<div id="envelopes" class="rows"></div>
+<form id="add-envelope">
+<label>Envelope name<input name="label" required maxlength="45" placeholder="e.g. Emergency fund"></label>
+<label>Planned (€)<input name="planned" data-money inputmode="decimal" placeholder="0"></label>
+<button>Add envelope</button>
+</form>
+</section>
+<section aria-labelledby="spending-title">
+<h2 id="spending-title">Spending</h2>
+<form id="add-expense">
+<label>Envelope<select name="envelope" required></select></label>
+<label>Amount (€)<input name="amount" data-money inputmode="decimal" required placeholder="0.00"></label>
+<button>Record expense</button>
+</form>
+<ul class="history" id="expenses"></ul>
+<small id="expense-empty">Recorded expenses appear here.</small>
+</section>
+<footer>Refreshing or closing this page clears your budget.</footer>
+</main>
+<template id="envelope-template">
+<div class="envelope">
+<label class="name">Name<input maxlength="45" required></label>
+<label>Planned (€)<input data-money inputmode="decimal"></label>
+<div class="figure"><span class="label">Spent</span><output></output></div>
+<div class="figure"><span class="label">Remaining</span><output></output></div>
+<button type="button" class="secondary">Remove</button>
+</div>
+</template>
+<script>
+'use strict';
+const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const money = cents => euro.format(cents / 100);
+const parseCents = value => {
+  const clean = value.trim().replace(',', '.');
+  if (clean === '') return 0;
+  if (!/^\d{1,9}(?:\.\d{0,2})?$/.test(clean)) return null;
+  const [whole, fraction = ''] = clean.split('.');
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+};
+
+const byId = id => document.getElementById(id);
+const envelopeList = byId('envelopes');
+const expenseList = byId('expenses');
+const envelopeForm = byId('add-envelope');
+const expenseForm = byId('add-expense');
+const envelopeSelect = expenseForm.elements.envelope;
+const envelopes = new Map();
+const expenses = new Map();
+let nextId = 0;
+let income = 0;
+
+function readMoney(input, positive = false) {
+  const cents = parseCents(input.value);
+  const message = cents === null ? 'Enter a euro amount with up to two decimal places.'
+    : positive && cents === 0 ? 'Enter an amount greater than zero.' : '';
+  input.setCustomValidity(message);
+  return message ? null : cents;
+}
+
+function refreshTotals() {
+  let assigned = 0;
+  const spentByEnvelope = new Map();
+  for (const { envelope, amount } of expenses.values()) {
+    spentByEnvelope.set(envelope, (spentByEnvelope.get(envelope) || 0) + amount);
+  }
+  for (const [id, envelope] of envelopes) {
+    assigned += envelope.planned;
+    const spent = spentByEnvelope.get(id) || 0;
+    const remaining = envelope.planned - spent;
+    envelope.spent.textContent = money(spent);
+    envelope.remaining.textContent = money(remaining);
+    envelope.remaining.classList.toggle('negative', remaining < 0);
+  }
+  const left = income - assigned;
+  byId('assigned').textContent = money(assigned);
+  byId('balance').textContent = money(Math.abs(left));
+  byId('balance-card').dataset.status = left < 0 ? 'over' : '';
+  byId('balance-label').textContent = left < 0 ? 'Over budget' : 'Left to budget';
+  byId('balance-note').textContent = left < 0 ? 'Reduce your planned amounts.'
+    : left > 0 ? 'Assign this amount to your envelopes.'
+    : income > 0 ? 'Every euro is assigned.' : 'Enter your monthly income to start.';
+}
+
+function refreshExpenses() {
+  const selected = envelopeSelect.value;
+  envelopeSelect.replaceChildren();
+  for (const [id, { name }] of envelopes) envelopeSelect.add(new Option(name, id));
+  if (envelopes.has(Number(selected))) envelopeSelect.value = selected;
+  expenseForm.querySelector('button').disabled = envelopes.size === 0;
+  envelopeSelect.disabled = envelopes.size === 0;
+  expenseList.replaceChildren();
+  for (const [id, { envelope, amount }] of [...expenses].reverse()) {
+    const row = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = envelopes.get(envelope).name + ' · ' + money(amount);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = 'Delete expense';
+    remove.setAttribute('aria-label', 'Delete expense for ' + text.textContent);
+    remove.addEventListener('click', () => {
+      expenses.delete(id);
+      refreshExpenses();
+      refreshTotals();
+      expenseForm.elements.amount.focus();
+    });
+    row.append(text, remove);
+    expenseList.append(row);
+  }
+  byId('expense-empty').hidden = expenses.size > 0;
+}
+
+function addEnvelope(name, planned) {
+  const id = ++nextId;
+  const row = byId('envelope-template').content.firstElementChild.cloneNode(true);
+  const [nameInput, planInput] = row.querySelectorAll('input');
+  const [spent, remaining] = row.querySelectorAll('output');
+  const remove = row.querySelector('button');
+  const envelope = { name, planned, spent, remaining };
+  envelopes.set(id, envelope);
+  nameInput.value = name;
+  planInput.value = (planned / 100).toFixed(2);
+  function labelControls() {
+    planInput.setAttribute('aria-label', 'Planned euros for ' + envelope.name);
+    remove.setAttribute('aria-label', 'Remove ' + envelope.name);
+  }
+  labelControls();
+  nameInput.addEventListener('change', () => {
+    envelope.name = nameInput.value.trim() || envelope.name;
+    nameInput.value = envelope.name;
+    labelControls();
+    refreshExpenses();
+  });
+  planInput.addEventListener('input', () => {
+    const amount = readMoney(planInput);
+    if (amount === null) return;
+    envelope.planned = amount;
+    refreshTotals();
+  });
+  planInput.addEventListener('change', () => planInput.reportValidity());
+  remove.addEventListener('click', () => {
+    const hasExpenses = [...expenses.values()].some(expense => expense.envelope === id);
+    if (hasExpenses && !confirm('Remove ' + envelope.name + ' and its recorded expenses?')) return;
+    for (const [expenseId, expense] of expenses) {
+      if (expense.envelope === id) expenses.delete(expenseId);
+    }
+    envelopes.delete(id);
+    row.remove();
+    refreshExpenses();
+    refreshTotals();
+    envelopeForm.elements.label.focus();
+  });
+  envelopeList.append(row);
+  refreshExpenses();
+  refreshTotals();
+}
+
+byId('income').addEventListener('input', event => {
+  const amount = readMoney(event.target);
+  if (amount === null) return;
+  income = amount;
+  refreshTotals();
+});
+byId('income').addEventListener('change', event => event.target.reportValidity());
+document.addEventListener('input', event => {
+  if (event.target.form && event.target.matches('[data-money]')) event.target.setCustomValidity('');
+  if (event.target === envelopeForm.elements.label) event.target.setCustomValidity('');
+});
+envelopeForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const label = envelopeForm.elements.label;
+  const name = label.value.trim();
+  label.setCustomValidity(name ? '' : 'Enter an envelope name.');
+  if (!label.reportValidity()) return;
+  const input = envelopeForm.elements.planned;
+  const planned = readMoney(input);
+  if (planned === null) return input.reportValidity();
+  addEnvelope(name, planned);
+  envelopeForm.reset();
+  label.focus();
+});
+expenseForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const envelope = Number(envelopeSelect.value);
+  if (!envelopes.has(envelope)) return;
+  const input = expenseForm.elements.amount;
+  const amount = readMoney(input, true);
+  if (amount === null) return input.reportValidity();
+  expenses.set(++nextId, { envelope, amount });
+  input.value = '';
+  refreshExpenses();
+  refreshTotals();
+  input.focus();
+});
+
+for (const name of ['Housing', 'Groceries', 'Transport', 'Savings']) addEnvelope(name, 0);
+</script>
+</body>
+</html>
