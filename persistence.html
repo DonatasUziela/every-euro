@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Every Euro — Persistence demo</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f2f5ef; color: #172d26; font: 1rem/1.5 system-ui, sans-serif }
+    main { max-width: 35rem; margin: auto; padding: 2rem 1rem }
+    a { color: #205440 }
+    form { background: white; border: 1px solid #dce5dc; border-radius: 14px; padding: 1.25rem }
+    label { display: block; font-weight: 650; margin-bottom: .25rem }
+    input, textarea, button { font: inherit; border-radius: 8px; padding: .5rem .75rem }
+    input, textarea { display: block; width: 100%; margin-bottom: 1rem; border: 1px solid #aebfb4 }
+    textarea { resize: vertical }
+    button { background: #205440; color: white; border: 0; cursor: pointer }
+    button:disabled { opacity: .65; cursor: default }
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+    #sign-out { margin-top: 1rem }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">Every Euro</a>
+    <h1>Persistence demo</h1>
+    <p>Save a private note to Supabase and reload the page to see it again.</p>
+    <form id="login" method="post" hidden>
+      <fieldset id="login-fields" disabled>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button>Sign in</button>
+      </fieldset>
+    </form>
+    <section id="workspace" hidden>
+      <form id="editor" method="post">
+        <fieldset id="editor-fields" disabled>
+          <label for="note">Note</label>
+          <textarea id="note" rows="4" maxlength="500"></textarea>
+          <button>Save note</button>
+        </fieldset>
+      </form>
+      <button id="sign-out" type="button">Sign out</button>
+    </section>
+    <p id="status" role="status">Connecting to Supabase…</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module">
+    const byId = id => document.getElementById(id);
+    const login = byId('login');
+    const loginFields = byId('login-fields');
+    const workspace = byId('workspace');
+    const editor = byId('editor');
+    const editorFields = byId('editor-fields');
+    const note = byId('note');
+    const signOut = byId('sign-out');
+    const report = message => { byId('status').textContent = message; };
+    let client;
+    let userId;
+
+    async function showSession(session) {
+      userId = session?.user.id;
+      login.hidden = Boolean(userId);
+      loginFields.disabled = Boolean(userId);
+      workspace.hidden = !userId;
+      note.value = '';
+      editorFields.disabled = true;
+
+      if (!userId) {
+        report('Sign in with your demo account.');
+        return;
+      }
+
+      signOut.disabled = true;
+      report('Loading note…');
+      try {
+        const { data, error } = await client.from('persistence_demo_notes')
+          .select('note').eq('user_id', userId).maybeSingle();
+        if (error) throw error;
+        note.value = data?.note ?? '';
+        editorFields.disabled = false;
+        report(data ? 'Saved note loaded.' : 'Write a note to try saving.');
+      } catch {
+        report('Could not load the note. Check the Supabase setup, then reload.');
+      } finally {
+        signOut.disabled = false;
+      }
+    }
+
+    login.addEventListener('submit', async event => {
+      event.preventDefault();
+      loginFields.disabled = true;
+      report('Signing in…');
+      try {
+        const { data, error } = await client.auth.signInWithPassword({
+          email: byId('email').value,
+          password: byId('password').value,
+        });
+        if (error) throw error;
+        login.reset();
+        await showSession(data.session);
+      } catch {
+        report('Could not sign in. Check your email and password.');
+        loginFields.disabled = false;
+      }
+    });
+
+    editor.addEventListener('submit', async event => {
+      event.preventDefault();
+      editorFields.disabled = signOut.disabled = true;
+      report('Saving note…');
+      try {
+        const { error } = await client.from('persistence_demo_notes')
+          .upsert({ user_id: userId, note: note.value });
+        if (error) throw error;
+        report('Note saved.');
+      } catch {
+        report('Could not save the note. Try again.');
+      } finally {
+        editorFields.disabled = signOut.disabled = false;
+      }
+    });
+
+    signOut.addEventListener('click', async () => {
+      const wasDisabled = editorFields.disabled;
+      editorFields.disabled = signOut.disabled = true;
+      try {
+        const { error } = await client.auth.signOut({ scope: 'local' });
+        if (error) throw error;
+        await showSession(null);
+      } catch {
+        report('Could not sign out. Try again.');
+        editorFields.disabled = wasDisabled;
+      } finally {
+        signOut.disabled = false;
+      }
+    });
+
+    try {
+      const response = await fetch('/api/supabase-config');
+      if (response.status === 503) {
+        report('Set the Supabase environment variables in Vercel and redeploy.');
+      } else {
+        if (!response.ok) throw new Error('Configuration request failed');
+        const { url, publishableKey } = await response.json();
+        client = window.supabase.createClient(url, publishableKey);
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        await showSession(data.session);
+      }
+    } catch {
+      report('Could not connect to Supabase. Check the deployment and reload.');
+    }
+  </script>
+</body>
+</html>
