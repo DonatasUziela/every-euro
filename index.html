@@ -67,7 +67,14 @@ button,a{padding:10px}
 <script>
 const page = document.querySelector('main');
 const editor = document.querySelector('dialog');
-const month = new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+function localDate(now = new Date()){
+  const pad = n => String(n).padStart(2,'0');
+  return [now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-');
+}
+const planDate = new Date();
+const monthKey = localDate(planDate).slice(0,7);
+const inMonth = expense => expense.date.slice(0,7)===monthKey;
+const month = planDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
 const currency = new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'});
 const money = cents => currency.format(cents/100);
 const cents = value => Math.round(Number(value)*100);
@@ -86,11 +93,11 @@ const plan = {
   ]),
   links: new Map([0,0,1,1,2,2,3,4].map((id,category)=>[category,id])),
   expenses: [
-    {category:3,person:'Alex',amount:3250},
-    {category:2,person:'Sam',amount:18640},
-    {category:4,person:'Alex',amount:7000},
-    {category:6,person:'Sam',amount:4800},
-    {category:0,person:'Alex',amount:90000}
+    {date:localDate(planDate),category:3,person:'Alex',amount:3250},
+    {date:localDate(planDate),category:2,person:'Sam',amount:18640},
+    {date:localDate(planDate),category:4,person:'Alex',amount:7000},
+    {date:localDate(planDate),category:6,person:'Sam',amount:4800},
+    {date:localDate(planDate),category:0,person:'Alex',amount:90000}
   ]
 };
 const {envelopes,links,expenses} = plan;
@@ -104,7 +111,7 @@ const heading = (title,action='')=>`<div class="heading row">${title}${action}</
 const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce'],['#efe5fb','#996bc9'],['#f5efc9','#ba9e32']];
 function envelopeRow(id,{name,limit}){
   const names = [...categories].filter(([key])=>links.get(key)===id).map(([,label])=>escapeText(label));
-  const spent = sum(expenses.filter(e=>links.get(e.category)===id).map(e=>e.amount));
+  const spent = sum(expenses.filter(e=>inMonth(e) && links.get(e.category)===id).map(e=>e.amount));
   const left = limit-spent;
   const [tint,color] = palette[id%palette.length];
   return `<div class="item" style="--tint:${tint};--color:${left<0?'#b13c26':color}">
@@ -116,18 +123,34 @@ function envelopeRow(id,{name,limit}){
 }
 function budget(){
   const planned = sum([...envelopes.values()].map(e=>e.limit));
-  const spent = sum(expenses.map(e=>e.amount));
-  const gap = plan.income-planned;
+  const spent = sum(expenses.filter(inMonth).map(e=>e.amount));
+
   page.innerHTML = heading(`<h1>${month}</h1>`,'<a class="primary" href="#spend">+ Add spend</a>')+
     `<section class="hero">
       <div><small>Total remaining</small><strong class="big">${money(planned-spent)}</strong></div>
       <div><small>Planned</small><strong>${money(planned)}</strong></div>
       <div><small>Spent</small><strong>${money(spent)}</strong></div>
-    </section>
-    <div class="row"><button onclick="editIncome()">Income ${money(plan.income)} ✎</button>
-    <small class="${gap<0?'over':''}">${gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate')}</small></div>`+
+    </section>`+
     heading('<h2>Envelopes</h2>','<button class="soft" onclick="editEnvelope()">+ Add envelope</button>')+
-    `<section class="panel">${[...envelopes].map(([id,e])=>envelopeRow(id,e)).join('')||'<div class="line">Add your first envelope.</div>'}</section>`;
+    `<section class="panel">${[...envelopes].map(([id,e])=>envelopeRow(id,e)).join('')||'<div class="line">Add your first envelope.</div>'}</section>
+    <div class="panel line" style="margin-top:20px">
+      <label>Monthly income (€)<input id="income" type="number" inputmode="decimal" min="0" max="999999999" step=".01" required value="${plan.income/100}"></label>
+      <small id="allocation" aria-live="polite"></small>
+    </div>`;
+  const income = page.querySelector('#income');
+  const status = page.querySelector('#allocation');
+  income.oninput = ()=>{
+    if(!income.validity.valid){
+      status.textContent = 'Enter a non-negative euro amount with up to two decimal places.';
+      status.className = 'over';
+      return;
+    }
+    plan.income = cents(income.value);
+    const gap = plan.income-planned;
+    status.className = gap<0?'over':'';
+    status.textContent = gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate');
+  };
+  income.oninput();
 }
 function modal(title,fields,save,extra=''){
   editor.innerHTML = `<form><h2>${title}</h2>${fields}<div class="row"><button type="button" onclick="editor.close()">Cancel</button><button class="primary">Save</button></div>${extra}</form>`;
@@ -138,9 +161,6 @@ function modal(title,fields,save,extra=''){
     render();
   };
   editor.showModal();
-}
-function editIncome(){
-  modal('Monthly income',amountField('Income',plan.income/100),data=>plan.income=cents(data.get('amount')));
 }
 function editEnvelope(id){
   const current = envelopes.get(id);
@@ -157,14 +177,14 @@ function editEnvelope(id){
       if([...envelopes].some(([key,e])=>key!==id && e.name.toLowerCase()===name.toLowerCase())) return warn('That envelope already exists.');
       const selected = data.getAll('category').map(Number);
       if(!selected.length) return warn('Choose at least one category.');
-      if(current && expenses.some(e=>links.get(e.category)===id && !selected.includes(e.category))) return warn('Move categories with spending by selecting them in another envelope.');
+      if(current && expenses.some(e=>inMonth(e) && links.get(e.category)===id && !selected.includes(e.category))) return warn('Move categories with spending by selecting them in another envelope.');
       const key = id ?? ++nextId;
       envelopes.set(key,{name,limit:cents(data.get('amount'))});
       if(current) for(const [category,owner] of links) if(owner===id) links.delete(category);
       selected.forEach(category=>links.set(category,key));
     },current?'<button type="button" class="danger" id="remove">Remove envelope</button>':'');
   if(current) editor.querySelector('#remove').onclick=()=>{
-    if(expenses.some(e=>links.get(e.category)===id)) return warn('Move categories with spending to another envelope first.');
+    if(expenses.some(e=>inMonth(e) && links.get(e.category)===id)) return warn('Move categories with spending to another envelope first.');
     if(!confirm('Remove this envelope and keep its categories?')) return;
     envelopes.delete(id);
     for(const [category,owner] of links) if(owner===id) links.delete(category);
@@ -194,19 +214,21 @@ function categoryPage(){
 function spend(){
   const available = new Map([...categories].filter(([key])=>links.has(key)));
   const people = [...new Set(expenses.map(e=>e.person))];
-  page.innerHTML = heading('<h1>Add spend</h1>',`<small>${month}</small>`)+
+  page.innerHTML = heading('<h1>Add spend</h1>')+
     `<form class="panel">${amountField('Amount','',.01)}
+    <label>Date (optional)<input type="date" name="date" value="${localDate()}"></label>
     <label>Category<select name="category" required><option value="">Choose category</option>${options(available)}</select></label>
     ${available.size<categories.size?'<small>Assign unlinked categories in <a href="#budget">Budget → Edit</a> before spending.</small>':''}
     <label>Person<input list="people" name="person" required maxlength="45" pattern=".*\\S.*" placeholder="Choose or enter a name"></label>
     <datalist id="people">${people.map(name=>`<option value="${escapeText(name)}"></option>`).join('')}</datalist>
     <button class="primary">Save spend</button></form>`+
     heading('<h2>Recent spending</h2>')+
-    `<section class="panel">${expenses.map((e,i)=>`<div class="line row"><div style="flex:1"><b>${escapeText(categories.get(e.category))}</b><small>${escapeText(e.person)} · ${escapeText(envelopes.get(links.get(e.category)).name)}</small></div><b>${money(e.amount)}</b><button onclick="expenses.splice(${i},1);render()">Delete</button></div>`).join('')||'<div class="line">No spending yet.</div>'}</section>`;
+    `<section class="panel">${expenses.map((e,i)=>`<div class="line row"><div style="flex:1"><b>${escapeText(categories.get(e.category))}</b><small><time datetime="${e.date}">${e.date}</time> · ${escapeText(e.person)} · ${inMonth(e)?escapeText(envelopes.get(links.get(e.category)).name):"Outside current month"}</small></div><b>${money(e.amount)}</b><button onclick="expenses.splice(${i},1);render()">Delete</button></div>`).join('')||'<div class="line">No spending yet.</div>'}</section>`;
   page.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     const data = new FormData(event.target);
-    expenses.unshift({category:Number(data.get('category')),person:data.get('person').trim(),amount:cents(data.get('amount'))});
+    expenses.unshift({date:data.get('date')||localDate(),category:Number(data.get('category')),person:data.get('person').trim(),amount:cents(data.get('amount'))});
+    expenses.sort((a,b)=>b.date.localeCompare(a.date));
     render();
   };
 }
