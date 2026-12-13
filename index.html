@@ -19,7 +19,10 @@ button:hover,a:hover,a[aria-current],.soft{background:#e2eee8;color:#105947}
 .primary:hover{background:#104437}
 h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:0}
 h2{font-size:20px;margin:0;letter-spacing:-.5px}
-.heading{margin:32px 0 18px}
+.heading{margin:32px 0 18px;flex-wrap:wrap}
+.month-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.month-controls button{border:1px solid #dde5df;background:white}
+.month-controls button:hover{background:#e2eee8}
 .hero{background:#12483e;color:white;border-radius:20px;padding:26px 30px;display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;gap:20px}
 .hero strong{display:block;font-size:23px}
 .hero .big{color:#c3f6b8;font-size:clamp(34px,5vw,48px);letter-spacing:-1px}
@@ -72,34 +75,60 @@ function localDate(now = new Date()){
   return [now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-');
 }
 const planDate = new Date();
-const monthKey = localDate(planDate).slice(0,7);
-const inMonth = expense => expense.date.slice(0,7)===monthKey;
-const month = planDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+const monthKey = date => date.slice(0,7)+'-01';
+const currentMonth = monthKey(localDate(planDate));
+let selectedMonth = currentMonth;
+const inMonth = expense => monthKey(expense.date)===selectedMonth;
+const monthLabel = key => new Date(key+'T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+function adjacentMonth(key,offset){
+  const date = new Date(key+'T12:00:00');
+  date.setMonth(date.getMonth()+offset);
+  return localDate(date);
+}
+function changeMonth(offset){
+  selectedMonth = adjacentMonth(selectedMonth,offset);
+  render();
+}
 const currency = new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'});
 const money = cents => currency.format(cents/100);
 const cents = value => Math.round(Number(value)*100);
 const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 let nextId = 10;
 const categories = new Map(['Rent','Utilities','Groceries','Dining out','Fuel','Public transport','Entertainment','Savings'].map((name,id)=>[id,name]));
-// The mapping belongs to this month's plan. Expenses keep their original category.
-const plan = {
+const people = new Map([[0,'Alex'],[1,'Sam']]);
+// The map key identifies the budget by month. Within a budget, the envelope key
+// identifies the stable envelope and its value is the month-specific record.
+const budgets = new Map([[currentMonth,{
+  id: ++nextId,
   income: 260000,
   envelopes: new Map([
-    [0,{name:'Housing',limit:110000,categoryIds:new Set([0,1])}],
-    [1,{name:'Food',limit:55000,categoryIds:new Set([2,3])}],
-    [2,{name:'Transport',limit:25000,categoryIds:new Set([4,5])}],
-    [3,{name:'Leisure',limit:20000,categoryIds:new Set([6])}],
-    [4,{name:'Savings',limit:50000,categoryIds:new Set([7])}]
-  ]),
-  expenses: [
-    {date:localDate(planDate),category:3,person:'Alex',amount:3250},
-    {date:localDate(planDate),category:2,person:'Sam',amount:18640},
-    {date:localDate(planDate),category:4,person:'Alex',amount:7000},
-    {date:localDate(planDate),category:6,person:'Sam',amount:4800},
-    {date:localDate(planDate),category:0,person:'Alex',amount:90000}
-  ]
-};
-const {envelopes,expenses} = plan;
+    [0,{id:++nextId,name:'Housing',limit:110000,categoryIds:new Set([0,1])}],
+    [1,{id:++nextId,name:'Food',limit:55000,categoryIds:new Set([2,3])}],
+    [2,{id:++nextId,name:'Transport',limit:25000,categoryIds:new Set([4,5])}],
+    [3,{id:++nextId,name:'Leisure',limit:20000,categoryIds:new Set([6])}],
+    [4,{id:++nextId,name:'Savings',limit:50000,categoryIds:new Set([7])}]
+  ])
+}]]);
+const envelopeDefinitions = new Map([...budgets.get(currentMonth).envelopes.keys()].map(id=>[id,{type:'standard',archived:false}]));
+const expenses = [
+  {id:++nextId,date:localDate(planDate),category:3,personId:0,amount:3250},
+  {id:++nextId,date:localDate(planDate),category:2,personId:1,amount:18640},
+  {id:++nextId,date:localDate(planDate),category:4,personId:0,amount:7000},
+  {id:++nextId,date:localDate(planDate),category:6,personId:1,amount:4800},
+  {id:++nextId,date:localDate(planDate),category:0,personId:0,amount:90000}
+];
+function createBudget(copyPrevious){
+  if(budgets.has(selectedMonth)) return;
+  const previous = copyPrevious ? budgets.get(adjacentMonth(selectedMonth,-1)) : undefined;
+  const envelopes = new Map();
+  if(previous){
+    for(const [id,envelope] of previous.envelopes){
+      envelopes.set(id,{...envelope,id:++nextId,categoryIds:new Set(envelope.categoryIds)});
+    }
+  }
+  budgets.set(selectedMonth,{id:++nextId,income:previous?.income ?? 0,envelopes});
+  render();
+}
 const sum = list => list.reduce((a,b)=>a+b,0);
 const amountField = (label,value='',min=0) =>
   `<label>${label} (€)<input name="amount" type="number" inputmode="decimal" min="${min}" max="999999999" step=".01" required value="${value}"></label>`;
@@ -121,13 +150,31 @@ function envelopeRow(id,{name,limit,categoryIds}){
     <button onclick="editEnvelope(${id})">Edit</button></div>`;
 }
 function budget(){
+  const title = heading(`<h1>${monthLabel(selectedMonth)}</h1>`,
+    `<div class="month-controls" aria-label="Month navigation">
+      <button onclick="changeMonth(-1)" aria-label="Previous month">‹</button>
+      <button onclick="changeMonth(1)" aria-label="Next month">›</button>
+      <a class="primary" href="#spend">+ Add spend</a>
+    </div>`);
+  const plan = budgets.get(selectedMonth);
+  if(!plan){
+    const previous = adjacentMonth(selectedMonth,-1);
+    const canCopy = budgets.has(previous);
+    page.innerHTML = title+`<section class="panel line">
+      <h2>No budget for ${monthLabel(selectedMonth)}</h2>
+      <p>${canCopy?'Copy income and envelopes from '+monthLabel(previous)+'.':'Start with an empty budget.'}</p>
+      <button class="primary" onclick="createBudget(${canCopy})">${canCopy?'Copy previous budget':'Start empty'}</button>
+    </section>`;
+    return;
+  }
+  const {envelopes} = plan;
   const planned = sum([...envelopes.values()].map(e=>e.limit));
   const monthly = expenses.filter(inMonth);
   const spent = sum(monthly.map(e=>e.amount));
   const assigned = new Set([...envelopes.values()].flatMap(e=>[...e.categoryIds]));
   const outside = sum(monthly.filter(e=>!assigned.has(e.category)).map(e=>e.amount));
 
-  page.innerHTML = heading(`<h1>${month}</h1>`,'<a class="primary" href="#spend">+ Add spend</a>')+
+  page.innerHTML = title+
     `<section class="hero">
       <div><small>Total remaining</small><strong class="big">${money(planned-spent)}</strong></div>
       <div><small>Planned</small><strong>${money(planned)}</strong></div>
@@ -142,6 +189,11 @@ function budget(){
     </div>`;
   const income = page.querySelector('#income');
   const status = page.querySelector('#allocation');
+  function showAllocation(){
+    const gap = plan.income-planned;
+    status.className = gap<0?'over':'';
+    status.textContent = gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate');
+  }
   income.oninput = ()=>{
     if(!income.validity.valid){
       status.textContent = 'Enter a non-negative euro amount with up to two decimal places.';
@@ -149,11 +201,9 @@ function budget(){
       return;
     }
     plan.income = cents(income.value);
-    const gap = plan.income-planned;
-    status.className = gap<0?'over':'';
-    status.textContent = gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate');
+    showAllocation();
   };
-  income.oninput();
+  showAllocation();
 }
 function modal(title,fields,save,extra=''){
   editor.innerHTML = `<form><h2>${title}</h2>${fields}<div class="row"><button type="button" onclick="editor.close()">Cancel</button><button class="primary">Save</button></div>${extra}</form>`;
@@ -166,6 +216,7 @@ function modal(title,fields,save,extra=''){
   editor.showModal();
 }
 function editEnvelope(id){
+  const {envelopes} = budgets.get(selectedMonth);
   const current = envelopes.get(id);
   const checks = [...categories].map(([key,name])=>{
     const owner = [...envelopes.values()].find(e=>e.categoryIds.has(key));
@@ -181,11 +232,12 @@ function editEnvelope(id){
       const selected = data.getAll('category').map(Number);
       if(!selected.length) return warn('Choose at least one category.');
       const key = id ?? ++nextId;
+      if(!current) envelopeDefinitions.set(key,{type:'standard',archived:false});
       // A category can contribute to only one envelope in this plan.
       for(const envelope of envelopes.values()){
         for(const category of selected) envelope.categoryIds.delete(category);
       }
-      envelopes.set(key,{name,limit:cents(data.get('amount')),categoryIds:new Set(selected)});
+      envelopes.set(key,{id:current?.id ?? ++nextId,name,limit:cents(data.get('amount')),categoryIds:new Set(selected)});
     },current?'<button type="button" class="danger" id="remove">Remove envelope</button>':'');
   if(current) editor.querySelector('#remove').onclick=()=>{
     if(!confirm('Remove this envelope and keep its categories and spending?')) return;
@@ -213,23 +265,33 @@ function categoryPage(){
   };
 }
 function spend(){
-  const people = [...new Set(expenses.map(e=>e.person))];
   page.innerHTML = heading('<h1>Add spend</h1>')+
     `<form class="panel">${amountField('Amount','',.01)}
     <label>Date (optional)<input type="date" name="date" value="${localDate()}"></label>
     <label>Category<select name="category" required><option value="">Choose category</option>${options(categories)}</select></label>
     <label>Person<input list="people" name="person" required maxlength="45" pattern=".*\\S.*" placeholder="Choose or enter a name"></label>
-    <datalist id="people">${people.map(name=>`<option value="${escapeText(name)}"></option>`).join('')}</datalist>
+    <datalist id="people">${[...people.values()].map(name=>`<option value="${escapeText(name)}"></option>`).join('')}</datalist>
     <button class="primary">Save spend</button></form>`+
     heading('<h2>Recent spending</h2>')+
-    `<section class="panel">${expenses.map((e,i)=>`<div class="line row"><div style="flex:1"><b>${escapeText(categories.get(e.category))}</b><small><time datetime="${e.date}">${e.date}</time> · ${escapeText(e.person)}</small></div><b>${money(e.amount)}</b><button onclick="expenses.splice(${i},1);render()">Delete</button></div>`).join('')||'<div class="line">No spending yet.</div>'}</section>`;
+    `<section class="panel">${expenses.map(e=>`<div class="line row"><div style="flex:1"><b>${escapeText(categories.get(e.category))}</b><small><time datetime="${e.date}">${e.date}</time> · ${escapeText(people.get(e.personId))}</small></div><b>${money(e.amount)}</b><button onclick="deleteExpense(${e.id})">Delete</button></div>`).join('')||'<div class="line">No spending yet.</div>'}</section>`;
   page.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     const data = new FormData(event.target);
-    expenses.unshift({date:data.get('date')||localDate(),category:Number(data.get('category')),person:data.get('person').trim(),amount:cents(data.get('amount'))});
+    const name = data.get('person').trim();
+    let personId = [...people].find(([,existing])=>existing===name)?.[0];
+    if(personId===undefined){
+      personId = ++nextId;
+      people.set(personId,name);
+    }
+    expenses.unshift({id:++nextId,date:data.get('date')||localDate(),category:Number(data.get('category')),personId,amount:cents(data.get('amount'))});
     expenses.sort((a,b)=>b.date.localeCompare(a.date));
     render();
   };
+}
+function deleteExpense(id){
+  const index = expenses.findIndex(expense=>expense.id===id);
+  if(index!==-1) expenses.splice(index,1);
+  render();
 }
 function render(){
   editor.close();
