@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as demo from './demoData.js';
+import { supabaseLoaders } from './supabase.js';
 
 // Each resource has its own mock request. The provider caches both pending and
 // completed requests, so consumers share data even across page navigation.
@@ -12,16 +13,17 @@ const loaders = {
 const DataContext = createContext(null);
 const pending = { data: undefined, isLoading: true, error: null };
 
-export function DataProvider({ children }) {
+export function DataProvider({ children, client, household, userId }) {
+  const source = client ? supabaseLoaders(client, household, userId) : loaders;
   const [queries, setQueries] = useState({});
   const requests = useRef({});
   const ensureLoaded = useCallback(name => {
     if (requests.current[name]) return;
-    requests.current[name] = Promise.resolve().then(loaders[name]).then(
+    requests.current[name] = Promise.resolve().then(source[name]).then(
       data => setQueries(current => ({ ...current, [name]: { data, isLoading: false, error: null } })),
       error => setQueries(current => ({ ...current, [name]: { data: undefined, isLoading: false, error } })),
     );
-  }, []);
+  }, [client, household, userId]);
   const refresh = useCallback(() => setQueries(current => ({ ...current })), []);
   return <DataContext.Provider value={{ queries, ensureLoaded, refresh }}>{children}</DataContext.Provider>;
 }
