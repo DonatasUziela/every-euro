@@ -1,18 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
-const h = React.createElement;
-const localDate = (date = new Date()) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-const monthKey = date => date.slice(0,7)+'-01';
-const monthLabel = key => new Date(key+'T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-function adjacentMonth(key, offset) { const date = new Date(key+'T12:00:00'); date.setMonth(date.getMonth()+offset); return localDate(date); }
-const money = cents => new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(cents/100);
-const cents = value => Math.round(Number(value)*100);
-const sum = values => values.reduce((a,b)=>a+b,0);
-const field = (label, props) => h('label', null, label, h('input', props));
-const amountField = (label, value, min = 0) => field(label+' (€)', {name:'amount',type:'number',inputMode:'decimal',min,max:999999999,step:'.01',required:true,defaultValue:value});
-const nameField = (label, value = '') => field(label,{name:'title',required:true,pattern:'.*\\S.*',maxLength:45,defaultValue:value});
-const heading = (title, action) => <div className="heading row">{title}{action}</div>;
+import { localDate, monthKey, monthLabel, adjacentMonth, money, cents, sum } from './utils.js';
+
 const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce'],['#efe5fb','#996bc9'],['#f5efc9','#ba9e32']];
 let nextId = 10;
 const currentMonth = monthKey(localDate());
@@ -36,10 +26,16 @@ function App() {
   useEffect(()=>{const onHash = ()=>{setEditing(null);setRoute(location.hash || '#budget');}; window.addEventListener('hashchange',onHash);return ()=>window.removeEventListener('hashchange',onHash);},[]);
   const plan = budgets.get(selectedMonth);
   const monthly = expenses.filter(e=>monthKey(e.date)===selectedMonth);
-  const title = heading(h('h1',null,monthLabel(selectedMonth)),h('div',{className:'month-controls','aria-label':'Month navigation'},
-    h('button',{'aria-label':'Previous month',onClick:()=>setMonth(adjacentMonth(selectedMonth,-1))},'‹'),
-    h('button',{'aria-label':'Next month',onClick:()=>setMonth(adjacentMonth(selectedMonth,1))},'›'),
-    h('a',{className:'primary',href:'#spend'},'+ Add spend')));
+  const title = (
+    <div className="heading row">
+      <h1>{monthLabel(selectedMonth)}</h1>
+      <div className="month-controls" aria-label="Month navigation">
+        <button aria-label="Previous month" onClick={()=>setMonth(adjacentMonth(selectedMonth,-1))}>‹</button>
+        <button aria-label="Next month" onClick={()=>setMonth(adjacentMonth(selectedMonth,1))}>›</button>
+        <a className="primary" href="#spend">+ Add spend</a>
+      </div>
+    </div>
+  );
   function createBudget(copy) {
     if(budgets.has(selectedMonth)) return;
     const previous = copy && budgets.get(adjacentMonth(selectedMonth,-1));
@@ -50,40 +46,159 @@ function App() {
   function budgetPage() {
     if(!plan) {
       const previous = adjacentMonth(selectedMonth,-1), canCopy = budgets.has(previous);
-      return h(React.Fragment,null,title,h('section',{className:'panel line'},h('h2',null,'No budget for '+monthLabel(selectedMonth)),h('p',null,canCopy?'Copy income and envelopes from '+monthLabel(previous)+' or start with an empty budget.':'Start with an empty budget.'),h('div',{className:'month-controls'},canCopy && h('button',{className:'primary',onClick:()=>createBudget(true)},'Copy previous budget'),h('button',{className:canCopy?'soft':'primary',onClick:()=>createBudget(false)},'Start empty'))));
+      return (
+        <>
+          {title}
+          <section className="panel line">
+            <h2>{'No budget for '+monthLabel(selectedMonth)}</h2>
+            <p>{canCopy?'Copy income and envelopes from '+monthLabel(previous)+' or start with an empty budget.':'Start with an empty budget.'}</p>
+            <div className="month-controls">
+              {canCopy && <button className="primary" onClick={()=>createBudget(true)}>Copy previous budget</button>}
+              <button className={canCopy?'soft':'primary'} onClick={()=>createBudget(false)}>Start empty</button>
+            </div>
+          </section>
+        </>
+      );
     }
     const planned = sum([...plan.envelopes.values()].map(e=>e.limit)), spent = sum(monthly.map(e=>e.amount));
     const assigned = new Set([...plan.envelopes.values()].flatMap(e=>[...e.categoryIds]));
     const outside = sum(monthly.filter(e=>!assigned.has(e.category)).map(e=>e.amount));
     const gap = plan.income-planned;
-    return h(React.Fragment,null,title,
-      h('section',{className:'hero'},...[["Total remaining",money(planned-spent)],["Planned",money(planned)],["Spent",money(spent)]].map(([label,value],i)=>h('div',{key:label},h('small',null,label),h('strong',{className:i===0?'big':undefined},value)))),
-      !!outside && h('small',{className:'line'},money(outside)+' spent outside envelopes is included in the monthly total.'),
-      heading(h('h2',null,'Envelopes'),h('button',{className:'soft',onClick:()=>setEditing({})},'+ Add envelope')),
-      h('section',{className:'panel'},plan.envelopes.size ? [...plan.envelopes].map(([id,e])=>{
-        const used = sum(monthly.filter(x=>e.categoryIds.has(x.category)).map(x=>x.amount)); const left = e.limit-used; const [tint,color] = palette[id%palette.length];
-        return h('div',{className:'item',key:id,style:{'--tint':tint,'--color':left<0?'#b13c26':color}},
-          h('span',{className:'icon'},h('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6},h('rect',{x:2,y:5,width:20,height:14,rx:3}),h('path',{d:'m3 7 9 6 9-6'}))),
-          h('div',null,h('b',null,e.name),h('small',null,[...categories].filter(([key])=>e.categoryIds.has(key)).map(([,name])=>name).join(' · ') || 'No categories')),
-          h('div',{className:'usage'},h('small',null,money(e.limit)+' planned'),h('div',{className:'track'},h('i',{style:{width:Math.min(100,used/(e.limit||1)*100)+'%'}}))),
-          h('div',{className:'balance '+(left<0?'over':'')},money(left),h('small',null,left<0?'over budget':'left')),
-          h('button',{onClick:()=>setEditing({id})},'Edit'));
-      }):h('div',{className:'line'},'Add your first envelope.')),
-      h('div',{className:'panel line',style:{marginTop:20}},field('Monthly income (€)',{key:selectedMonth,id:'income',type:'number',inputMode:'decimal',min:0,max:999999999,step:'.01',required:true,defaultValue:plan.income/100,onInput:event=>{const el=event.currentTarget;if(el.validity.valid){plan.income=cents(el.value);refresh();} else {el.parentElement.nextElementSibling.textContent='Enter a non-negative euro amount with up to two decimal places.';el.parentElement.nextElementSibling.className='over';}}}),
-        h('small',{id:'allocation',className:gap<0?'over':'','aria-live':'polite'},gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate'))));
+    return (
+      <>
+        {title}
+        <section className="hero">
+          {[["Total remaining",money(planned-spent)],["Planned",money(planned)],["Spent",money(spent)]].map(([label,value],i)=>(
+            <div key={label}>
+              <small>{label}</small>
+              <strong className={i===0?'big':undefined}>{value}</strong>
+            </div>
+          ))}
+        </section>
+        {!!outside && <small className="line">{money(outside)+' spent outside envelopes is included in the monthly total.'}</small>}
+        <div className="heading row">
+          <h2>Envelopes</h2>
+          <button className="soft" onClick={()=>setEditing({})}>+ Add envelope</button>
+        </div>
+        <section className="panel">
+          {plan.envelopes.size ? [...plan.envelopes].map(([id,e])=>{
+            const used = sum(monthly.filter(x=>e.categoryIds.has(x.category)).map(x=>x.amount)); const left = e.limit-used; const [tint,color] = palette[id%palette.length];
+            return (
+              <div className="item" key={id} style={{'--tint':tint,'--color':left<0?'#b13c26':color}}>
+                <span className="icon">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}>
+                    <rect x={2} y={5} width={20} height={14} rx={3} />
+                    <path d="m3 7 9 6 9-6" />
+                  </svg>
+                </span>
+                <div>
+                  <b>{e.name}</b>
+                  <small>{[...categories].filter(([key])=>e.categoryIds.has(key)).map(([,name])=>name).join(' · ') || 'No categories'}</small>
+                </div>
+                <div className="usage">
+                  <small>{money(e.limit)+' planned'}</small>
+                  <div className="track"><i style={{width:Math.min(100,used/(e.limit||1)*100)+'%'}} /></div>
+                </div>
+                <div className={'balance '+(left<0?'over':'')}>
+                  {money(left)}<small>{left<0?'over budget':'left'}</small>
+                </div>
+                <button onClick={()=>setEditing({id})}>Edit</button>
+              </div>
+            );
+          }):<div className="line">Add your first envelope.</div>}
+        </section>
+        <div className="panel line" style={{marginTop:20}}>
+          <label>
+            Monthly income (€)
+            <input key={selectedMonth} id="income" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={plan.income/100}
+              onInput={event=>{const el=event.currentTarget;if(el.validity.valid){plan.income=cents(el.value);refresh();} else {el.parentElement.nextElementSibling.textContent='Enter a non-negative euro amount with up to two decimal places.';el.parentElement.nextElementSibling.className='over';}}} />
+          </label>
+          <small id="allocation" className={gap<0?'over':''} aria-live="polite">{gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate')}</small>
+        </div>
+      </>
+    );
   }
-  function categoryPage() { return h(React.Fragment,null,heading(h('h1',null,'Categories')),
-    h('form',{className:'panel',onSubmit:event=>{event.preventDefault();const name=new FormData(event.currentTarget).get('title').trim();if([...categories.values()].some(n=>n.toLowerCase()===name.toLowerCase())) return alert('That category already exists.');categories.set(++nextId,name);event.currentTarget.reset();refresh();}},nameField('New category'),h('button',{className:'primary'},'Create category')),
-    heading(h('h2',null,'All categories')),h('section',{className:'panel'},[...categories].reverse().map(([id,name])=>h('div',{className:'line',key:id},h('b',null,name))))); }
-  function spendPage() { return h(React.Fragment,null,heading(h('h1',null,'Add spend')),
-    h('form',{className:'panel',onSubmit:event=>{event.preventDefault();const form=event.currentTarget, data=new FormData(form), name=data.get('person').trim();let personId=[...people].find(([,existing])=>existing===name)?.[0];if(personId===undefined){personId=++nextId;people.set(personId,name);}expenses.unshift({id:++nextId,date:data.get('date')||localDate(),category:Number(data.get('category')),personId,amount:cents(data.get('amount'))});expenses.sort((a,b)=>b.date.localeCompare(a.date));form.reset();refresh();}},
-      amountField('Amount','',.01),field('Date (optional)',{type:'date',name:'date',defaultValue:localDate()}),h('label',null,'Category',h('select',{name:'category',required:true,defaultValue:''},h('option',{value:''},'Choose category'),[...categories].map(([id,name])=>h('option',{key:id,value:id},name)))),
-      field('Person',{list:'people',name:'person',required:true,maxLength:45,pattern:'.*\\S.*',placeholder:'Choose or enter a name'}),h('datalist',{id:'people'},[...people].map(([id,name])=>h('option',{key:id,value:name}))),h('button',{className:'primary'},'Save spend')),
-      heading(h('h2',null,'Recent spending')),h('section',{className:'panel'},expenses.length?expenses.map(e=>h('div',{className:'line row',key:e.id},h('div',{style:{flex:1}},h('b',null,categories.get(e.category)),h('small',null,h('time',{dateTime:e.date},e.date),' · ',people.get(e.personId))),h('b',null,money(e.amount)),h('button',{onClick:()=>{expenses.splice(expenses.findIndex(x=>x.id===e.id),1);refresh();}},'Delete'))):h('div',{className:'line'},'No spending yet.'))); }
+  function categoryPage() {
+    return (
+      <>
+        <div className="heading row"><h1>Categories</h1></div>
+        <form className="panel" onSubmit={event=>{event.preventDefault();const name=new FormData(event.currentTarget).get('title').trim();if([...categories.values()].some(n=>n.toLowerCase()===name.toLowerCase())) return alert('That category already exists.');categories.set(++nextId,name);event.currentTarget.reset();refresh();}}>
+          <label>
+            New category
+            <input name="title" required pattern=".*\S.*" maxLength={45} defaultValue="" />
+          </label>
+          <button className="primary">Create category</button>
+        </form>
+        <div className="heading row"><h2>All categories</h2></div>
+        <section className="panel">
+          {[...categories].reverse().map(([id,name])=><div className="line" key={id}><b>{name}</b></div>)}
+        </section>
+      </>
+    );
+  }
+  function spendPage() {
+    return (
+      <>
+        <div className="heading row"><h1>Add spend</h1></div>
+        <form className="panel" onSubmit={event=>{event.preventDefault();const form=event.currentTarget, data=new FormData(form), name=data.get('person').trim();let personId=[...people].find(([,existing])=>existing===name)?.[0];if(personId===undefined){personId=++nextId;people.set(personId,name);}expenses.unshift({id:++nextId,date:data.get('date')||localDate(),category:Number(data.get('category')),personId,amount:cents(data.get('amount'))});expenses.sort((a,b)=>b.date.localeCompare(a.date));form.reset();refresh();}}>
+          <label>
+            Amount (€)
+            <input name="amount" type="number" inputMode="decimal" min={.01} max={999999999} step=".01" required defaultValue="" />
+          </label>
+          <label>
+            Date (optional)
+            <input type="date" name="date" defaultValue={localDate()} />
+          </label>
+          <label>
+            Category
+            <select name="category" required defaultValue="">
+              <option value="">Choose category</option>
+              {[...categories].map(([id,name])=><option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            Person
+            <input list="people" name="person" required maxLength={45} pattern=".*\S.*" placeholder="Choose or enter a name" />
+          </label>
+          <datalist id="people">
+            {[...people].map(([id,name])=><option key={id} value={name} />)}
+          </datalist>
+          <button className="primary">Save spend</button>
+        </form>
+        <div className="heading row"><h2>Recent spending</h2></div>
+        <section className="panel">
+          {expenses.length?expenses.map(e=>(
+            <div className="line row" key={e.id}>
+              <div style={{flex:1}}>
+                <b>{categories.get(e.category)}</b>
+                <small><time dateTime={e.date}>{e.date}</time>{' · '}{people.get(e.personId)}</small>
+              </div>
+              <b>{money(e.amount)}</b>
+              <button onClick={()=>{expenses.splice(expenses.findIndex(x=>x.id===e.id),1);refresh();}}>Delete</button>
+            </div>
+          )):<div className="line">No spending yet.</div>}
+        </section>
+      </>
+    );
+  }
   const active = ['#spend','#categories'].includes(route)?route:'#budget';
-  return h(React.Fragment,null,h('header',null,h('div',{className:'bar'},h('div',{className:'brand'},h('b',null,'€'),'Every Euro'),h('nav',null,...[['#budget','Budget'],['#spend','Spend'],['#categories','Categories']].map(([href,label])=>h('a',{key:href,href,'aria-current':active===href?'page':undefined},label))))),
-    h('main',{id:'page'},active==='#spend'?spendPage():active==='#categories'?categoryPage():budgetPage()),h('footer',null,'Demo budget · Changes reset when you refresh.'),
-    editing && plan && h(EnvelopeEditor,{key:editing.id ?? 'new',id:editing.id,plan,onClose:()=>setEditing(null),onChange:refresh}));
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <div className="brand"><b>€</b>Every Euro</div>
+          <nav>
+            {[['#budget','Budget'],['#spend','Spend'],['#categories','Categories']].map(([href,label])=>(
+              <a key={href} href={href} aria-current={active===href?'page':undefined}>{label}</a>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main id="page">{active==='#spend'?spendPage():active==='#categories'?categoryPage():budgetPage()}</main>
+      <footer>Demo budget · Changes reset when you refresh.</footer>
+      {editing && plan && <EnvelopeEditor key={editing.id ?? 'new'} id={editing.id} plan={plan} onClose={()=>setEditing(null)} onChange={refresh} />}
+    </>
+  );
 }
 function EnvelopeEditor({id,plan,onClose,onChange}) {
   const dialog = useRef(null), current=plan.envelopes.get(id);
@@ -95,10 +210,37 @@ function EnvelopeEditor({id,plan,onClose,onChange}) {
     const key=id ?? ++nextId; for(const e of plan.envelopes.values()) for(const category of selected) e.categoryIds.delete(category);
     plan.envelopes.set(key,{id:current?.id ?? ++nextId,name,limit:cents(data.get('amount')),categoryIds:new Set(selected)});onClose();onChange();
   }
-  return h('dialog',{id:'editor',ref:dialog,onCancel:onClose},h('form',{onSubmit:save},h('h2',null,current?'Edit envelope':'Add envelope'),nameField('Envelope name',current?.name),amountField('Planned',current?current.limit/100:''),
-    h('fieldset',null,h('legend',null,'Categories'),[...categories].map(([key,name])=>{const owner=[...plan.envelopes.values()].find(e=>e.categoryIds.has(key)), checked=!!current && owner===current;return h('label',{key},h('input',{type:'checkbox',name:'category',value:key,defaultChecked:checked}),' ',name,!checked && owner?' · '+owner.name:'');})),
-    h('small',null,'Selecting a category moves it and this month’s spending here. Create more on the Categories page.'),h('div',{className:'row'},h('button',{type:'button',onClick:onClose},'Cancel'),h('button',{className:'primary'},'Save')),
-    current && h('button',{type:'button',className:'danger',onClick:()=>{if(confirm('Remove this envelope and keep its categories and spending?')){plan.envelopes.delete(id);onClose();onChange();}}},'Remove envelope')));
+  return (
+    <dialog id="editor" ref={dialog} onCancel={onClose}>
+      <form onSubmit={save}>
+        <h2>{current?'Edit envelope':'Add envelope'}</h2>
+        <label>
+          Envelope name
+          <input name="title" required pattern=".*\S.*" maxLength={45} defaultValue={current?.name ?? ''} />
+        </label>
+        <label>
+          Planned (€)
+          <input name="amount" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={current?current.limit/100:''} />
+        </label>
+        <fieldset>
+          <legend>Categories</legend>
+          {[...categories].map(([key,name])=>{
+            const owner=[...plan.envelopes.values()].find(e=>e.categoryIds.has(key)), checked=!!current && owner===current;
+            return (
+              <label key={key}>
+                <input type="checkbox" name="category" value={key} defaultChecked={checked} />{' '}{name}{!checked && owner?' · '+owner.name:''}
+              </label>
+            );
+          })}
+        </fieldset>
+        <small>Selecting a category moves it and this month’s spending here. Create more on the Categories page.</small>
+        <div className="row">
+          <button type="button" onClick={onClose}>Cancel</button>
+          <button className="primary">Save</button>
+        </div>
+        {current && <button type="button" className="danger" onClick={()=>{if(confirm('Remove this envelope and keep its categories and spending?')){plan.envelopes.delete(id);onClose();onChange();}}}>Remove envelope</button>}
+      </form>
+    </dialog>
+  );
 }
-createRoot(document.getElementById('root')).render(h(App));
-
+createRoot(document.getElementById('root')).render(<App />);
