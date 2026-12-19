@@ -1,17 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
-const localDate = (date = new Date()) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-const monthKey = date => date.slice(0,7)+'-01';
-const monthLabel = key => new Date(key+'T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-function adjacentMonth(key, offset) { const date = new Date(key+'T12:00:00'); date.setMonth(date.getMonth()+offset); return localDate(date); }
-const money = cents => new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(cents/100);
-const cents = value => Math.round(Number(value)*100);
-const sum = values => values.reduce((a,b)=>a+b,0);
-const field = (label, props) => <label>{label}<input {...props} /></label>;
-const amountField = (label, value, min = 0) => field(label+' (€)', {name:'amount',type:'number',inputMode:'decimal',min,max:999999999,step:'.01',required:true,defaultValue:value});
-const nameField = (label, value = '') => field(label,{name:'title',required:true,pattern:'.*\\S.*',maxLength:45,defaultValue:value});
-const heading = (title, action) => <div className="heading row">{title}{action}</div>;
+import { localDate, monthKey, monthLabel, adjacentMonth, money, cents, sum } from './utils.js';
+
 const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce'],['#efe5fb','#996bc9'],['#f5efc9','#ba9e32']];
 let nextId = 10;
 const currentMonth = monthKey(localDate());
@@ -35,12 +26,14 @@ function App() {
   useEffect(()=>{const onHash = ()=>{setEditing(null);setRoute(location.hash || '#budget');}; window.addEventListener('hashchange',onHash);return ()=>window.removeEventListener('hashchange',onHash);},[]);
   const plan = budgets.get(selectedMonth);
   const monthly = expenses.filter(e=>monthKey(e.date)===selectedMonth);
-  const title = heading(
-    <h1>{monthLabel(selectedMonth)}</h1>,
-    <div className="month-controls" aria-label="Month navigation">
-      <button aria-label="Previous month" onClick={()=>setMonth(adjacentMonth(selectedMonth,-1))}>‹</button>
-      <button aria-label="Next month" onClick={()=>setMonth(adjacentMonth(selectedMonth,1))}>›</button>
-      <a className="primary" href="#spend">+ Add spend</a>
+  const title = (
+    <div className="heading row">
+      <h1>{monthLabel(selectedMonth)}</h1>
+      <div className="month-controls" aria-label="Month navigation">
+        <button aria-label="Previous month" onClick={()=>setMonth(adjacentMonth(selectedMonth,-1))}>‹</button>
+        <button aria-label="Next month" onClick={()=>setMonth(adjacentMonth(selectedMonth,1))}>›</button>
+        <a className="primary" href="#spend">+ Add spend</a>
+      </div>
     </div>
   );
   function createBudget(copy) {
@@ -83,7 +76,10 @@ function App() {
           ))}
         </section>
         {!!outside && <small className="line">{money(outside)+' spent outside envelopes is included in the monthly total.'}</small>}
-        {heading(<h2>Envelopes</h2>, <button className="soft" onClick={()=>setEditing({})}>+ Add envelope</button>)}
+        <div className="heading row">
+          <h2>Envelopes</h2>
+          <button className="soft" onClick={()=>setEditing({})}>+ Add envelope</button>
+        </div>
         <section className="panel">
           {plan.envelopes.size ? [...plan.envelopes].map(([id,e])=>{
             const used = sum(monthly.filter(x=>e.categoryIds.has(x.category)).map(x=>x.amount)); const left = e.limit-used; const [tint,color] = palette[id%palette.length];
@@ -112,7 +108,11 @@ function App() {
           }):<div className="line">Add your first envelope.</div>}
         </section>
         <div className="panel line" style={{marginTop:20}}>
-          {field('Monthly income (€)',{key:selectedMonth,id:'income',type:'number',inputMode:'decimal',min:0,max:999999999,step:'.01',required:true,defaultValue:plan.income/100,onInput:event=>{const el=event.currentTarget;if(el.validity.valid){plan.income=cents(el.value);refresh();} else {el.parentElement.nextElementSibling.textContent='Enter a non-negative euro amount with up to two decimal places.';el.parentElement.nextElementSibling.className='over';}}})}
+          <label>
+            Monthly income (€)
+            <input key={selectedMonth} id="income" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={plan.income/100}
+              onInput={event=>{const el=event.currentTarget;if(el.validity.valid){plan.income=cents(el.value);refresh();} else {el.parentElement.nextElementSibling.textContent='Enter a non-negative euro amount with up to two decimal places.';el.parentElement.nextElementSibling.className='over';}}} />
+          </label>
           <small id="allocation" className={gap<0?'over':''} aria-live="polite">{gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate')}</small>
         </div>
       </>
@@ -121,12 +121,15 @@ function App() {
   function categoryPage() {
     return (
       <>
-        {heading(<h1>Categories</h1>)}
+        <div className="heading row"><h1>Categories</h1></div>
         <form className="panel" onSubmit={event=>{event.preventDefault();const name=new FormData(event.currentTarget).get('title').trim();if([...categories.values()].some(n=>n.toLowerCase()===name.toLowerCase())) return alert('That category already exists.');categories.set(++nextId,name);event.currentTarget.reset();refresh();}}>
-          {nameField('New category')}
+          <label>
+            New category
+            <input name="title" required pattern=".*\S.*" maxLength={45} defaultValue="" />
+          </label>
           <button className="primary">Create category</button>
         </form>
-        {heading(<h2>All categories</h2>)}
+        <div className="heading row"><h2>All categories</h2></div>
         <section className="panel">
           {[...categories].reverse().map(([id,name])=><div className="line" key={id}><b>{name}</b></div>)}
         </section>
@@ -136,10 +139,16 @@ function App() {
   function spendPage() {
     return (
       <>
-        {heading(<h1>Add spend</h1>)}
+        <div className="heading row"><h1>Add spend</h1></div>
         <form className="panel" onSubmit={event=>{event.preventDefault();const form=event.currentTarget, data=new FormData(form), name=data.get('person').trim();let personId=[...people].find(([,existing])=>existing===name)?.[0];if(personId===undefined){personId=++nextId;people.set(personId,name);}expenses.unshift({id:++nextId,date:data.get('date')||localDate(),category:Number(data.get('category')),personId,amount:cents(data.get('amount'))});expenses.sort((a,b)=>b.date.localeCompare(a.date));form.reset();refresh();}}>
-          {amountField('Amount','',.01)}
-          {field('Date (optional)',{type:'date',name:'date',defaultValue:localDate()})}
+          <label>
+            Amount (€)
+            <input name="amount" type="number" inputMode="decimal" min={.01} max={999999999} step=".01" required defaultValue="" />
+          </label>
+          <label>
+            Date (optional)
+            <input type="date" name="date" defaultValue={localDate()} />
+          </label>
           <label>
             Category
             <select name="category" required defaultValue="">
@@ -147,13 +156,16 @@ function App() {
               {[...categories].map(([id,name])=><option key={id} value={id}>{name}</option>)}
             </select>
           </label>
-          {field('Person',{list:'people',name:'person',required:true,maxLength:45,pattern:'.*\\S.*',placeholder:'Choose or enter a name'})}
+          <label>
+            Person
+            <input list="people" name="person" required maxLength={45} pattern=".*\S.*" placeholder="Choose or enter a name" />
+          </label>
           <datalist id="people">
             {[...people].map(([id,name])=><option key={id} value={name} />)}
           </datalist>
           <button className="primary">Save spend</button>
         </form>
-        {heading(<h2>Recent spending</h2>)}
+        <div className="heading row"><h2>Recent spending</h2></div>
         <section className="panel">
           {expenses.length?expenses.map(e=>(
             <div className="line row" key={e.id}>
@@ -202,8 +214,14 @@ function EnvelopeEditor({id,plan,onClose,onChange}) {
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
         <h2>{current?'Edit envelope':'Add envelope'}</h2>
-        {nameField('Envelope name',current?.name)}
-        {amountField('Planned',current?current.limit/100:'')}
+        <label>
+          Envelope name
+          <input name="title" required pattern=".*\S.*" maxLength={45} defaultValue={current?.name ?? ''} />
+        </label>
+        <label>
+          Planned (€)
+          <input name="amount" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={current?current.limit/100:''} />
+        </label>
         <fieldset>
           <legend>Categories</legend>
           {[...categories].map(([key,name])=>{
