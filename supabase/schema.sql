@@ -9,6 +9,15 @@ drop table if exists public.monthly_budgets;
 drop table if exists public.envelopes;
 drop table if exists public.categories;
 drop table if exists public.people;
+-- The household read policy queries household_members. Remove that policy
+-- before dropping its referenced table when resetting an existing schema.
+do $reset$
+begin
+  if to_regclass('public.households') is not null then
+    drop policy if exists "Read member households" on public.households;
+  end if;
+end
+$reset$;
 drop table if exists public.household_members;
 drop table if exists public.households;
 drop function if exists public.is_household_member(uuid);
