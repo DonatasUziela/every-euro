@@ -12,7 +12,7 @@ const sum = values => values.reduce((a,b)=>a+b,0);
 const field = (label, props) => h('label', null, label, h('input', props));
 const amountField = (label, value, min = 0) => field(label+' (€)', {name:'amount',type:'number',inputMode:'decimal',min,max:999999999,step:'.01',required:true,defaultValue:value});
 const nameField = (label, value = '') => field(label,{name:'title',required:true,pattern:'.*\\S.*',maxLength:45,defaultValue:value});
-const heading = (title, action) => h('div',{className:'heading row'},title,action);
+const heading = (title, action) => <div className="heading row">{title}{action}</div>;
 const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce'],['#efe5fb','#996bc9'],['#f5efc9','#ba9e32']];
 let nextId = 10;
 const currentMonth = monthKey(localDate());
@@ -101,3 +101,4 @@ function EnvelopeEditor({id,plan,onClose,onChange}) {
     current && h('button',{type:'button',className:'danger',onClick:()=>{if(confirm('Remove this envelope and keep its categories and spending?')){plan.envelopes.delete(id);onClose();onChange();}}},'Remove envelope')));
 }
 createRoot(document.getElementById('root')).render(h(App));
+
