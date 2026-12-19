@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as demo from './demoData.js';
 import { supabaseLoaders, supabaseMutations } from './supabase.js';
 
@@ -27,7 +27,7 @@ function demoMutations() {
 const resources = {createCategory:'categories', createExpense:'expenses', deleteExpense:'expenses', createBudget:'budgets', saveIncome:'budgets', saveEnvelope:'budgets', deleteEnvelope:'budgets'};
 
 export function DataProvider({ children, client, household, userId }) {
-  const source = client ? supabaseLoaders(client, household, userId) : loaders;
+  const source = useMemo(() => client ? supabaseLoaders(client, household, userId) : loaders, [client, household, userId]);
   const mutations = client ? supabaseMutations(client, household) : demoMutations();
   const [queries, setQueries] = useState({});
   const requests = useRef({});
@@ -37,7 +37,7 @@ export function DataProvider({ children, client, household, userId }) {
       data => setQueries(current => ({ ...current, [name]: { data, isLoading: false, error: null } })),
       error => setQueries(current => ({ ...current, [name]: { data: undefined, isLoading: false, error } })),
     );
-  }, [client, household, userId]);
+  }, [source]);
   async function mutate(name, ...args) {
     await mutations[name](...args);
     const resource = resources[name];

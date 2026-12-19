@@ -80,15 +80,16 @@ function ConnectedApp() {
     connect();
     return () => { alive = false; subscription?.unsubscribe(); };
   }, []);
+  const userId = session?.user?.id;
   useEffect(() => {
     let alive = true;
     setHousehold(null);
-    if (client && session?.user) {
+    if (client && userId) {
       setError('');
-      householdFor(client, session.user.id).then(id => { if (alive) setHousehold(id); }, e => { if (alive) setError(e.message); });
+      householdFor(client, userId).then(id => { if (alive) setHousehold(id); }, e => { if (alive) setError(e.message); });
     }
     return () => { alive = false; };
-  }, [client, session?.user?.id]);
+  }, [client, userId]);
   async function signOut() {
     const { error } = await client.auth.signOut({scope:'local'});
     if (error) setError('Could not sign out. Try again.');
