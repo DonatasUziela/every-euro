@@ -16,7 +16,7 @@ begin
   if to_regclass('public.households') is not null then
     drop policy if exists "Read member households" on public.households;
   end if;
-end
+end;
 $reset$;
 drop table if exists public.household_members;
 drop table if exists public.households;
