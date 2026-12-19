@@ -3,6 +3,16 @@
 The envelope budgeting app runs at `/`. The Supabase demo at
 `/persistence.html` saves one private note per signed-in user.
 
+## Run locally
+
+From the project directory, start a static server with Python 3:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000) and press `Ctrl+C` to stop the server. Open the app over HTTP rather than directly as a `file://` URL, since browsers block its native JavaScript modules on `file://`. React is loaded from a CDN, so an internet connection is required. The budget app uses in-memory demo data and resets on refresh.
+
 ## Set up the demo
 
 1. In Vercel Marketplace, add Supabase and connect a Supabase project to
