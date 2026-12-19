@@ -1,24 +1,26 @@
-import React from 'react';
-import { nextId } from '../../src/api/demoData.js';
-import { useCategories } from '../../src/api/queries.jsx';
+import React, { useState } from 'react';
+import { useCategories, useMutations } from '../../src/api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
-export default function CategoriesPage({ readOnly }) {
+export default function CategoriesPage() {
   const categoryQuery = useCategories();
+  const { mutate } = useMutations();
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const queries = [categoryQuery];
   if (queries.some(query => query.error)) return <p>Could not load data.</p>;
   if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
-  const { data: categories, refresh } = categoryQuery;
+  const { data: categories } = categoryQuery;
     return (
       <>
         <PageTitle>Categories</PageTitle>
-        {!readOnly && <form className="panel" onSubmit={event=>{event.preventDefault();const name=new FormData(event.currentTarget).get('title').trim();if([...categories.values()].some(n=>n.toLowerCase()===name.toLowerCase())) return alert('That category already exists.');categories.set(nextId(),name);event.currentTarget.reset();refresh();}}>
+        <form className="panel" onSubmit={async event=>{event.preventDefault(); const form=event.currentTarget, name=new FormData(form).get('title').trim(); if([...categories.values()].some(n=>n.toLowerCase()===name.toLowerCase())) { setError('That category already exists.'); return; } setBusy(true);setError('');try { await mutate('createCategory',name); form.reset(); } catch { setError('Could not save the category. Try again.'); } finally { setBusy(false); }}}>
           <label>
             New category
             <input name="title" required pattern=".*\S.*" maxLength={45} defaultValue="" />
           </label>
-          <button className="primary">Create category</button>
-        </form>}
+          <button className="primary" disabled={busy}>Create category</button>
+          {error && <p role="alert">{error}</p>}
+        </form>
         <div className="heading row"><h2>All categories</h2></div>
         <section className="panel">
           {[...categories].reverse().map(([id,name])=><div className="line" key={id}><b>{name}</b></div>)}

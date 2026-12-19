@@ -1,8 +1,8 @@
 # Every Euro
 
-The app signs in with a Supabase email and password and loads the user's household budget. The connected view is currently read-only; editing remains available in the in-memory demo at `/?demo=true`. Demo changes reset on refresh.
+The app signs in with a Supabase email and password and loads the user's household budget. Changes in the connected view are saved to Supabase. An in-memory demo is available at `/?demo=true`; demo changes reset on refresh.
 
-Create a household and link the user in the database using `supabase/schema.sql`. An account must belong to exactly one household; selecting between multiple households is not yet supported. The database currently exposes member IDs rather than names, so other members are labelled by ID.
+For a new database, create the schema with `supabase/schema.sql`, then create a household and link the user. For an existing database created from the previous schema, run `supabase/mutations.sql` in the Supabase SQL editor before using budget and envelope mutations. This migration adds functions without resetting data. An account must belong to exactly one household; selecting between multiple households is not yet supported. The database currently exposes member IDs rather than names, so other members are labelled by ID.
 
 ## Run locally
 

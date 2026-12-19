@@ -1,23 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { localDate, cents, money } from '../../lib/utils.js';
-import { nextId } from '../../src/api/demoData.js';
-import { useExpenses, useCategories, usePeople } from '../../src/api/queries.jsx';
+import { useExpenses, useCategories, usePeople, useMutations } from '../../src/api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
-export default function SpendPage({ readOnly }) {
+export default function SpendPage() {
+  const {mutate, isDemo} = useMutations();
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const peopleQuery = usePeople();
   const queries = [expenseQuery, categoryQuery, peopleQuery];
   if (queries.some(query => query.error)) return <p>Could not load data.</p>;
   if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
-  const { data: expenses, refresh } = expenseQuery;
+  const { data: expenses } = expenseQuery;
   const { data: categories } = categoryQuery;
   const { data: people } = peopleQuery;
     return (
       <>
         <PageTitle>Add spend</PageTitle>
-        {!readOnly && <form className="panel" onSubmit={event=>{event.preventDefault();const form=event.currentTarget, data=new FormData(form), name=data.get('person').trim();let personId=[...people].find(([,existing])=>existing===name)?.[0];if(personId===undefined){personId=nextId();people.set(personId,name);}expenses.unshift({id:nextId(),date:data.get('date')||localDate(),category:Number(data.get('category')),personId,amount:cents(data.get('amount'))});expenses.sort((a,b)=>b.date.localeCompare(a.date));form.reset();refresh();}}>
+        <form className="panel" onSubmit={async event=>{event.preventDefault(); const form=event.currentTarget, data=new FormData(form); const personName=data.get('person'); const personId=isDemo ? [...people].find(([,name])=>name===personName)?.[0] : personName; const category=[...categories.keys()].find(id=>String(id)===data.get('category')); setBusy(true);setError('');try { await mutate('createExpense',{date:data.get('date')||localDate(),category,personId,personName,amount:cents(data.get('amount'))});form.reset(); } catch {setError('Could not save spending. Try again.');} finally {setBusy(false);}}}>
           <label>
             Amount (€)
             <input name="amount" type="number" inputMode="decimal" min={.01} max={999999999} step=".01" required defaultValue="" />
@@ -35,14 +36,14 @@ export default function SpendPage({ readOnly }) {
           </label>
           <label>
             Person
-            <input list="people" name="person" required maxLength={45} pattern=".*\S.*" placeholder="Choose or enter a name" />
+            {isDemo ? <input list="people" name="person" required maxLength={45} pattern=".*\S.*" placeholder="Choose or enter a name" /> : <select name="person" required defaultValue=""><option value="">Choose member</option>{[...people].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>}
           </label>
-          <datalist id="people">
-            {[...people].map(([id,name])=><option key={id} value={name} />)}
-          </datalist>
-          <button className="primary">Save spend</button>
-        </form>}
+          {isDemo && <datalist id="people">{[...people].map(([id,name])=><option key={id} value={name} />)}</datalist>}
+          <button className="primary" disabled={busy}>Save spend</button>
+          {error && <p role="alert">{error}</p>}
+        </form>
         <div className="heading row"><h2>Recent spending</h2></div>
+        {error && <p role="alert">{error}</p>}
         <section className="panel">
           {expenses.length?expenses.map(e=>(
             <div className="line row" key={e.id}>
@@ -51,7 +52,7 @@ export default function SpendPage({ readOnly }) {
                 <small><time dateTime={e.date}>{e.date}</time>{' · '}{people.get(e.personId)}</small>
               </div>
               <b>{money(e.amount)}</b>
-              {!readOnly && <button onClick={()=>{expenses.splice(expenses.findIndex(x=>x.id===e.id),1);refresh();}}>Delete</button>}
+              <button disabled={busy} onClick={async()=>{setBusy(true);setError('');try {await mutate('deleteExpense',e.id);} catch {setError('Could not delete spending. Try again.');} finally {setBusy(false);}}}>Delete</button>
             </div>
           )):<div className="line">No spending yet.</div>}
         </section>

@@ -34,3 +34,17 @@ export function supabaseLoaders(client, household, userId) {
     },
   };
 }
+
+export function supabaseMutations(client, household) {
+  const check = async request => { const {data, error} = await request; if (error) throw error; return data; };
+  const one = async request => { const data = await check(request.select('id')); if (!data?.length) throw new Error('No matching record was updated.'); };
+  return {
+    createCategory: name => check(client.from('categories').insert({household_id:household, name})),
+    createExpense: expense => check(client.from('transactions').insert({household_id:household, category_id:expense.category, user_id:expense.personId, amount:expense.amount / 100, date:expense.date})),
+    deleteExpense: id => one(client.from('transactions').delete().eq('household_id',household).eq('id',id)),
+    createBudget: (month, previous) => check(client.rpc('create_month_budget', {p_household:household, p_month:month, p_copy_from:previous?.id ?? null})),
+    saveIncome: (budget, income) => one(client.from('monthly_budgets').update({income:income / 100}).eq('household_id',household).eq('id',budget.id)),
+    saveEnvelope: (budget, id, envelope) => check(client.rpc('save_month_envelope', {p_household:household, p_budget:budget.id, p_id:id ?? null, p_name:envelope.name, p_amount:envelope.limit / 100, p_categories:envelope.categoryIds})),
+    deleteEnvelope: (budget, id) => one(client.from('monthly_envelopes').delete().eq('household_id',household).eq('budget_id',budget.id).eq('id',id)),
+  };
+}

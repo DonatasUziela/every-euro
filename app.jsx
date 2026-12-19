@@ -7,7 +7,7 @@ import SpendPage from './pages/spend/SpendPage.jsx';
 import CategoriesPage from './pages/categories/CategoriesPage.jsx';
 import { householdFor } from './src/api/supabase.js';
 
-function App({ readOnly, onSignOut }) {
+function App({ onSignOut }) {
   const [route,setRoute] = useState(location.hash || '#budget');
   const [selectedMonth, setMonth] = useState(() => monthKey(localDate()));
   useEffect(()=>{const onHash = ()=>{setRoute(location.hash || '#budget');}; window.addEventListener('hashchange',onHash);return ()=>window.removeEventListener('hashchange',onHash);},[]);
@@ -25,8 +25,8 @@ function App({ readOnly, onSignOut }) {
           {onSignOut && <button onClick={onSignOut}>Sign out</button>}
         </div>
       </header>
-      <main id="page">{active==='#spend'?<SpendPage readOnly={readOnly} />:active==='#categories'?<CategoriesPage readOnly={readOnly} />:<BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} readOnly={readOnly} />}</main>
-      <footer>{readOnly ? "Connected data · Read-only" : "Demo budget · Changes reset when you refresh."}</footer>
+      <main id="page">{active==='#spend'?<SpendPage />:active==='#categories'?<CategoriesPage />:<BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} />}</main>
+      <footer>{onSignOut ? "Connected to Supabase" : "Demo budget · Changes reset when you refresh."}</footer>
     </>
   );
 }
@@ -97,7 +97,7 @@ function ConnectedApp() {
   if (!client || session === undefined) return <main><p>Connecting to Supabase…</p></main>;
   if (!session) return <Login client={client} />;
   if (!household) return <main><p>Loading household…</p></main>;
-  return <DataProvider key={`${session.user.id}:${household}`} client={client} household={household} userId={session.user.id}><App readOnly onSignOut={signOut} /></DataProvider>;
+  return <DataProvider key={`${session.user.id}:${household}`} client={client} household={household} userId={session.user.id}><App onSignOut={signOut} /></DataProvider>;
 }
 
 const demo = new URLSearchParams(location.search).get('demo') === 'true';
