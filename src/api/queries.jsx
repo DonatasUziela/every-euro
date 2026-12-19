@@ -1,38 +1,64 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as demo from './demoData.js';
+import { supabaseLoaders, supabaseMutations } from './supabase.js';
 
-// Each resource has its own mock request. The provider caches both pending and
-// completed requests, so consumers share data even across page navigation.
-const loaders = {
-  budgets: async () => demo.budgets,
-  expenses: async () => demo.expenses,
-  categories: async () => demo.categories,
-  people: async () => demo.people,
-};
+const loaders = Object.fromEntries(['budgets','expenses','categories','people'].map(name => [name, async () => demo[name]]));
 const DataContext = createContext(null);
 const pending = { data: undefined, isLoading: true, error: null };
 
-export function DataProvider({ children }) {
+function demoMutations() {
+  return {
+    createCategory: async name => demo.categories.set(demo.nextId(), name),
+    createExpense: async expense => { if (expense.personId === undefined) { expense.personId = demo.nextId(); demo.people.set(expense.personId, expense.personName); } demo.expenses.unshift({id:demo.nextId(), ...expense}); demo.expenses.sort((a,b) => b.date.localeCompare(a.date)); },
+    deleteExpense: async id => { const index = demo.expenses.findIndex(e => e.id === id); if (index >= 0) demo.expenses.splice(index, 1); },
+    createBudget: async (month, previous) => {
+      const envelopes = new Map();
+      if (previous) for (const [id,e] of previous.envelopes) envelopes.set(id, {...e,id:demo.nextId(),categoryIds:new Set(e.categoryIds)});
+      demo.budgets.set(month,{id:demo.nextId(),income:previous?.income ?? 0,envelopes});
+    },
+    saveIncome: async (budget, income) => { budget.income = income; },
+    saveEnvelope: async (budget, id, envelope) => {
+      for (const e of budget.envelopes.values()) for (const category of envelope.categoryIds) e.categoryIds.delete(category);
+      const key = id ?? demo.nextId(); budget.envelopes.set(key, {id:budget.envelopes.get(key)?.id ?? demo.nextId(), ...envelope, categoryIds:new Set(envelope.categoryIds)});
+    },
+    deleteEnvelope: async (budget, id) => budget.envelopes.delete(id),
+  };
+}
+const resources = {createCategory:'categories', createExpense:'expenses', deleteExpense:'expenses', createBudget:'budgets', saveIncome:'budgets', saveEnvelope:'budgets', deleteEnvelope:'budgets'};
+
+export function DataProvider({ children, client, household, userId }) {
+  const source = client ? supabaseLoaders(client, household, userId) : loaders;
+  const mutations = client ? supabaseMutations(client, household) : demoMutations();
   const [queries, setQueries] = useState({});
   const requests = useRef({});
   const ensureLoaded = useCallback(name => {
     if (requests.current[name]) return;
-    requests.current[name] = Promise.resolve().then(loaders[name]).then(
+    requests.current[name] = Promise.resolve().then(source[name]).then(
       data => setQueries(current => ({ ...current, [name]: { data, isLoading: false, error: null } })),
       error => setQueries(current => ({ ...current, [name]: { data: undefined, isLoading: false, error } })),
     );
-  }, []);
-  const refresh = useCallback(() => setQueries(current => ({ ...current })), []);
-  return <DataContext.Provider value={{ queries, ensureLoaded, refresh }}>{children}</DataContext.Provider>;
+  }, [client, household, userId]);
+  async function mutate(name, ...args) {
+    await mutations[name](...args);
+    const resource = resources[name];
+    // Keep the last data visible while refreshing; a failed refresh is not a failed write.
+    try {
+      const data = await source[resource]();
+      setQueries(current => ({...current, [resource]:{data,isLoading:false,error:null}}));
+    } catch (error) {
+      setQueries(current => ({...current, [resource]:{data:undefined,isLoading:false,error}}));
+    }
+  }
+  return <DataContext.Provider value={{ queries, ensureLoaded, mutate, isDemo:!client }}>{children}</DataContext.Provider>;
 }
-
 function useQuery(name) {
   const context = useContext(DataContext);
   if (!context) throw new Error('DataProvider is required');
-  const { queries, ensureLoaded, refresh } = context;
+  const { queries, ensureLoaded } = context;
   useEffect(() => { ensureLoaded(name); }, [ensureLoaded, name]);
-  return { ...(queries[name] || pending), refresh };
+  return queries[name] || pending;
 }
+export function useMutations() { const context = useContext(DataContext); if (!context) throw new Error('DataProvider is required'); return context; }
 export const useBudgets = () => useQuery('budgets');
 export const useExpenses = () => useQuery('expenses');
 export const useCategories = () => useQuery('categories');

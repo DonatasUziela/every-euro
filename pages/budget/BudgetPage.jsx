@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
-import { nextId } from '../../src/api/demoData.js';
-import { useBudgets, useExpenses, useCategories } from '../../src/api/queries.jsx';
+import { useBudgets, useExpenses, useCategories, useMutations } from '../../src/api/queries.jsx';
 import EnvelopeEditor from './EnvelopeEditor.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
@@ -9,23 +8,28 @@ const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce
 
 export default function BudgetPage({ selectedMonth, setMonth }) {
   const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const {mutate} = useMutations();
   const budgetQuery = useBudgets();
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const queries = [budgetQuery, expenseQuery, categoryQuery];
-  if (queries.some(query => query.error)) return <p>Could not load the demo data.</p>;
+  if (queries.some(query => query.error)) return <p>Could not load data.</p>;
   if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
-  const { data: budgets, refresh } = budgetQuery;
+  const { data: budgets } = budgetQuery;
   const { data: expenses } = expenseQuery;
   const { data: categories } = categoryQuery;
   const plan = budgets.get(selectedMonth);
   const monthly = expenses.filter(expense => monthKey(expense.date) === selectedMonth);
+  async function perform(name, ...args) {
+    setBusy(true); setError('');
+    try { await mutate(name, ...args); return true; }
+    catch { setError('Could not save your changes. Try again.'); return false; }
+    finally { setBusy(false); }
+  }
   function createBudget(copy) {
-    if(budgets.has(selectedMonth)) return;
-    const previous = copy && budgets.get(adjacentMonth(selectedMonth,-1));
-    const envelopes = new Map();
-    if(previous) for(const [id,e] of previous.envelopes) envelopes.set(id,{...e,id:nextId(),categoryIds:new Set(e.categoryIds)});
-    budgets.set(selectedMonth,{id:nextId(),income:previous?.income ?? 0,envelopes}); refresh();
+    if (budgets.has(selectedMonth)) return;
+    return perform('createBudget', selectedMonth, copy ? budgets.get(adjacentMonth(selectedMonth,-1)) : null);
   }
 
     if(!plan) {
@@ -37,9 +41,10 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
             <h2>{'No budget for '+monthLabel(selectedMonth)}</h2>
             <p>{canCopy?'Copy income and envelopes from '+monthLabel(previous)+' or start with an empty budget.':'Start with an empty budget.'}</p>
             <div className="month-controls">
-              {canCopy && <button className="primary" onClick={()=>createBudget(true)}>Copy previous budget</button>}
-              <button className={canCopy?'soft':'primary'} onClick={()=>createBudget(false)}>Start empty</button>
+              {canCopy && <button disabled={busy} className="primary" onClick={()=>createBudget(true)}>Copy previous budget</button>}
+              <button disabled={busy} className={canCopy?'soft':'primary'} onClick={()=>createBudget(false)}>Start empty</button>
             </div>
+            {error && <p role="alert">{error}</p>}
           </section>
         </>
       );
@@ -62,11 +67,11 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
         {!!outside && <small className="line">{money(outside)+' spent outside envelopes is included in the monthly total.'}</small>}
         <div className="heading row">
           <h2>Envelopes</h2>
-          <button className="soft" onClick={()=>setEditing({})}>+ Add envelope</button>
+          <button className="soft" disabled={busy} onClick={()=>setEditing({})}>+ Add envelope</button>
         </div>
         <section className="panel">
-          {plan.envelopes.size ? [...plan.envelopes].map(([id,e])=>{
-            const used = sum(monthly.filter(x=>e.categoryIds.has(x.category)).map(x=>x.amount)); const left = e.limit-used; const [tint,color] = palette[id%palette.length];
+          {plan.envelopes.size ? [...plan.envelopes].map(([id,e], index)=>{
+            const used = sum(monthly.filter(x=>e.categoryIds.has(x.category)).map(x=>x.amount)); const left = e.limit-used; const [tint,color] = palette[index%palette.length];
             return (
               <div className="item" key={id} style={{'--tint':tint,'--color':left<0?'#b13c26':color}}>
                 <span className="icon">
@@ -86,7 +91,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 <div className={'balance '+(left<0?'over':'')}>
                   {money(left)}<small>{left<0?'over budget':'left'}</small>
                 </div>
-                <button onClick={()=>setEditing({id})}>Edit</button>
+                <button disabled={busy} onClick={()=>setEditing({id})}>Edit</button>
               </div>
             );
           }):<div className="line">Add your first envelope.</div>}
@@ -94,12 +99,13 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
         <div className="panel line" style={{marginTop:20}}>
           <label>
             Monthly income (€)
-            <input key={selectedMonth} id="income" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={plan.income/100}
-              onInput={event=>{const el=event.currentTarget;if(el.validity.valid){plan.income=cents(el.value);refresh();} else {el.parentElement.nextElementSibling.textContent='Enter a non-negative euro amount with up to two decimal places.';el.parentElement.nextElementSibling.className='over';}}} />
+            <input key={`${selectedMonth}:${plan.income}`} id="income" type="number" inputMode="decimal" min={0} max={999999999} step=".01" required defaultValue={plan.income/100}
+              disabled={busy} onBlur={async event=>{const el=event.currentTarget;if (!el.validity.valid) {setError('Enter a non-negative euro amount with up to two decimal places.');return;} const value=cents(el.value);if(value!==plan.income && !await perform('saveIncome',plan,value)) el.value=plan.income/100;}} />
           </label>
           <small id="allocation" className={gap<0?'over':''} aria-live="polite">{gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate')}</small>
         </div>
-        {editing && <EnvelopeEditor key={editing.id ?? 'new'} id={editing.id} plan={plan} categories={categories} onClose={()=>setEditing(null)} onChange={refresh} />}
+        {error && <p role="alert">{error}</p>}
+        {editing && <EnvelopeEditor key={editing.id ?? 'new'} id={editing.id} plan={plan} categories={categories} onClose={()=>setEditing(null)} onSave={async (id, value) => {if(await perform('saveEnvelope',plan,id,value)) setEditing(null);}} onDelete={async id => {if(await perform('deleteEnvelope',plan,id)) setEditing(null);}} busy={busy} error={error} />}
       </>
     );
   }

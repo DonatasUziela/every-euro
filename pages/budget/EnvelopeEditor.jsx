@@ -1,16 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { cents } from '../../lib/utils.js';
-import { nextId } from '../../src/api/demoData.js';
 
-export default function EnvelopeEditor({id,plan,categories,onClose,onChange}) {
+export default function EnvelopeEditor({id,plan,categories,onClose,onSave,onDelete,busy,error}) {
   const dialog = useRef(null), current=plan.envelopes.get(id);
   useEffect(()=>{dialog.current.showModal();},[]);
   function save(event) {
     event.preventDefault(); const data=new FormData(event.currentTarget), name=data.get('title').trim();
     if([...plan.envelopes].some(([key,e])=>key!==id && e.name.toLowerCase()===name.toLowerCase())) return alert('That envelope already exists.');
-    const selected=data.getAll('category').map(Number); if(!selected.length) return alert('Choose at least one category.');
-    const key=id ?? nextId(); for(const e of plan.envelopes.values()) for(const category of selected) e.categoryIds.delete(category);
-    plan.envelopes.set(key,{id:current?.id ?? nextId(),name,limit:cents(data.get('amount')),categoryIds:new Set(selected)});onClose();onChange();
+    const selected=data.getAll('category').map(value => [...categories.keys()].find(key => String(key) === value)); if(!selected.length) return alert('Choose at least one category.');
+    onSave(id,{name,limit:cents(data.get('amount')),categoryIds:selected});
   }
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
@@ -38,9 +36,10 @@ export default function EnvelopeEditor({id,plan,categories,onClose,onChange}) {
         <small>Selecting a category moves it and this month’s spending here. Create more on the Categories page.</small>
         <div className="row">
           <button type="button" onClick={onClose}>Cancel</button>
-          <button className="primary">Save</button>
+          <button className="primary" disabled={busy}>Save</button>
         </div>
-        {current && <button type="button" className="danger" onClick={()=>{if(confirm('Remove this envelope and keep its categories and spending?')){plan.envelopes.delete(id);onClose();onChange();}}}>Remove envelope</button>}
+        {current && <button type="button" disabled={busy} className="danger" onClick={()=>{if(confirm('Remove this envelope and keep its categories and spending?')) onDelete(id);}}>Remove envelope</button>}
+        {error && <p role="alert">{error}</p>}
       </form>
     </dialog>
   );
