@@ -1,0 +1,15 @@
+{
+  "plugins": ["react"],
+  "env": { "browser": true },
+  "rules": {
+    "eslint/no-undef": "error",
+    "eslint/no-unused-vars": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/set-state-in-effect": "off"
+  },
+  "overrides": [
+    { "files": ["api/**/*.mjs", "tests/**/*.js"], "env": { "node": true } }
+  ],
+  "ignorePatterns": ["dist/**", "node_modules/**"]
+}
