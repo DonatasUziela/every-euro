@@ -11,6 +11,7 @@ drop table if exists public.categories;
 drop table if exists public.people;
 drop table if exists public.household_members;
 drop table if exists public.households;
+drop function if exists public.is_household_member(uuid);
 
 create table public.households (
   id uuid primary key default gen_random_uuid(),
@@ -44,12 +45,6 @@ create table public.categories (
   name text not null,
   unique (id, household_id)
 );
-create table public.people (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references public.households(id),
-  name text not null,
-  unique (id, household_id)
-);
 create table public.monthly_envelopes (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id),
@@ -77,19 +72,34 @@ create table public.transactions (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id),
   category_id uuid not null,
-  person_id uuid not null,
+  user_id uuid not null,
   amount numeric(12,2) not null check (amount > 0),
   date date not null default current_date,
   foreign key (category_id, household_id) references public.categories(id, household_id),
-  foreign key (person_id, household_id) references public.people(id, household_id)
+  foreign key (household_id, user_id) references public.household_members(household_id, user_id)
 );
 create index transactions_household_date_category_idx on public.transactions (household_id, date, category_id);
 
 alter table public.households enable row level security;
 alter table public.household_members enable row level security;
--- Users can see their own memberships only. The SQL editor manages membership.
-create policy "Read own memberships" on public.household_members
-  for select to authenticated using (user_id = (select auth.uid()));
+-- Avoid recursive RLS when checking membership. The owner must be able to
+-- read household_members without RLS; the function only returns a boolean.
+create function public.is_household_member(target_household_id uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.household_members
+    where household_id = target_household_id and user_id = (select auth.uid())
+  );
+$;
+revoke all on function public.is_household_member(uuid) from public;
+grant execute on function public.is_household_member(uuid) to authenticated;
+
+-- Members can see other member IDs in their households; SQL editor manages membership.
+create policy "Read household memberships" on public.household_members
+  for select to authenticated using (public.is_household_member(household_id));
 create policy "Read member households" on public.households
   for select to authenticated using (
     id in (select household_id from public.household_members where user_id = (select auth.uid()))
@@ -102,7 +112,7 @@ revoke insert, update, delete on public.households, public.household_members fro
 do $$
 declare table_name text;
 begin
-  foreach table_name in array array['monthly_budgets', 'envelopes', 'categories', 'people',
+  foreach table_name in array array['monthly_budgets', 'envelopes', 'categories',
                                     'monthly_envelopes', 'envelope_categories', 'transactions'] loop
     execute format('alter table public.%I enable row level security', table_name);
     execute format('grant select, insert, update, delete on public.%I to authenticated', table_name);
