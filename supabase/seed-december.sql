@@ -11,7 +11,6 @@ declare
   monthly_food_id uuid;
   groceries_id uuid;
   restaurants_id uuid;
-  person_id uuid;
 begin
   if not exists (select 1 from auth.users where id = member_id) then
     raise exception 'Replace member_id with an existing Supabase Auth user ID';
@@ -25,11 +24,10 @@ begin
     values (home_id, budget_id, food_id, 'Food', 650) returning id into monthly_food_id;
   insert into public.categories (household_id, name) values (home_id, 'Groceries') returning id into groceries_id;
   insert into public.categories (household_id, name) values (home_id, 'Restaurants') returning id into restaurants_id;
-  insert into public.people (household_id, name) values (home_id, 'Alex') returning id into person_id;
   insert into public.envelope_categories (household_id, budget_id, monthly_envelope_id, category_id)
     values (home_id, budget_id, monthly_food_id, groceries_id), (home_id, budget_id, monthly_food_id, restaurants_id);
-  insert into public.transactions (household_id, category_id, person_id, amount, date)
-    values (home_id, groceries_id, person_id, 85.50, '2026-12-03'),
-           (home_id, restaurants_id, person_id, 40, '2026-12-06');
+  insert into public.transactions (household_id, category_id, user_id, amount, date)
+    values (home_id, groceries_id, member_id, 85.50, '2026-12-03'),
+           (home_id, restaurants_id, member_id, 40, '2026-12-06');
 end $$;
 commit;
