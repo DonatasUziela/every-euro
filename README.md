@@ -5,10 +5,16 @@ The envelope budgeting app runs at `/`. The Supabase demo at
 
 ## Run locally
 
-From the project directory, start a static server with Python 3:
+Install Node.js and dependencies, then start the development server:
 
 ```sh
-python3 -m http.server 8000
+npm install
+npm run dev
 ```
 
-Open [http://localhost:8000](http://localhost:8000)
+Open the local URL printed by Vite. To check the production build, run
+`npm run build` and `npm run preview`.
+
+Vite serves the frontend only. The persistence demo also needs the
+`/api/supabase-config` Vercel Function and configured Supabase environment
+variables; use a Vercel preview deployment to test that integration.
