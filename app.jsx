@@ -1,31 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { monthKey, localDate } from './lib/utils.js';
-import { DataProvider, useBudgets, useExpenses, useCategories, usePeople } from './src/api/queries.jsx';
+import { DataProvider } from './src/api/queries.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
-import EnvelopeEditor from './pages/budget/EnvelopeEditor.jsx';
 import SpendPage from './pages/spend/SpendPage.jsx';
 import CategoriesPage from './pages/categories/CategoriesPage.jsx';
 
-const currentMonth = monthKey(localDate());
-
 function App() {
   const [route,setRoute] = useState(location.hash || '#budget');
-  const [selectedMonth,setMonth] = useState(currentMonth);
-  const [editing,setEditing] = useState(null);
-  const budgetQuery = useBudgets();
-  const expenseQuery = useExpenses();
-  const categoryQuery = useCategories();
-  const peopleQuery = usePeople();
-  useEffect(()=>{const onHash = ()=>{setEditing(null);setRoute(location.hash || '#budget');}; window.addEventListener('hashchange',onHash);return ()=>window.removeEventListener('hashchange',onHash);},[]);
-  const { data: budgets, refresh, isLoading, error } = budgetQuery;
-  const { data: expenses } = expenseQuery;
-  const { data: categories } = categoryQuery;
-  const { data: people } = peopleQuery;
-  if (isLoading) return <main>Loading…</main>;
-  if (error) return <main>Could not load the demo data.</main>;
-  const plan = budgets.get(selectedMonth);
-  const monthly = expenses.filter(e => monthKey(e.date) === selectedMonth);
+  const [selectedMonth, setMonth] = useState(() => monthKey(localDate()));
+  useEffect(()=>{const onHash = ()=>{setRoute(location.hash || '#budget');}; window.addEventListener('hashchange',onHash);return ()=>window.removeEventListener('hashchange',onHash);},[]);
   const active = ['#spend','#categories'].includes(route)?route:'#budget';
   return (
     <>
@@ -39,9 +23,8 @@ function App() {
           </nav>
         </div>
       </header>
-      <main id="page">{active==='#spend'?<SpendPage expenses={expenses} categories={categories} people={people} refresh={refresh} />:active==='#categories'?<CategoriesPage categories={categories} refresh={refresh} />:<BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} plan={plan} monthly={monthly} budgets={budgets} categories={categories} setEditing={setEditing} refresh={refresh} />}</main>
+      <main id="page">{active==='#spend'?<SpendPage />:active==='#categories'?<CategoriesPage />:<BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} />}</main>
       <footer>Demo budget · Changes reset when you refresh.</footer>
-      {editing && plan && <EnvelopeEditor key={editing.id ?? 'new'} id={editing.id} plan={plan} categories={categories} onClose={()=>setEditing(null)} onChange={refresh} />}
     </>
   );
 }

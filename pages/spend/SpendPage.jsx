@@ -1,9 +1,19 @@
 import React from 'react';
 import { localDate, cents, money } from '../../lib/utils.js';
 import { nextId } from '../../src/api/demoData.js';
+import { useExpenses, useCategories, usePeople } from '../../src/api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
-export default function SpendPage({ expenses, categories, people, refresh }) {
+export default function SpendPage() {
+  const expenseQuery = useExpenses();
+  const categoryQuery = useCategories();
+  const peopleQuery = usePeople();
+  const queries = [expenseQuery, categoryQuery, peopleQuery];
+  if (queries.some(query => query.error)) return <p>Could not load the demo data.</p>;
+  if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
+  const { data: expenses, refresh } = expenseQuery;
+  const { data: categories } = categoryQuery;
+  const { data: people } = peopleQuery;
     return (
       <>
         <PageTitle>Add spend</PageTitle>

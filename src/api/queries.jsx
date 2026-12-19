@@ -1,27 +1,37 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as demo from './demoData.js';
 
+// Each resource has its own mock request. The provider caches both pending and
+// completed requests, so consumers share data even across page navigation.
+const loaders = {
+  budgets: async () => demo.budgets,
+  expenses: async () => demo.expenses,
+  categories: async () => demo.categories,
+  people: async () => demo.people,
+};
 const DataContext = createContext(null);
-
-// The demo API loads the same initial data for each browser session.
-const loadDemoData = async () => ({ budgets: demo.budgets, expenses: demo.expenses, categories: demo.categories, people: demo.people });
+const pending = { data: undefined, isLoading: true, error: null };
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState({ data: undefined, isLoading: true, error: null });
-  const [, setVersion] = useState(0);
-  useEffect(() => {
-    let active = true;
-    loadDemoData().then(data => { if (active) setState({ data, isLoading: false, error: null }); }, error => { if (active) setState({ data: undefined, isLoading: false, error }); });
-    return () => { active = false; };
+  const [queries, setQueries] = useState({});
+  const requests = useRef({});
+  const ensureLoaded = useCallback(name => {
+    if (requests.current[name]) return;
+    requests.current[name] = Promise.resolve().then(loaders[name]).then(
+      data => setQueries(current => ({ ...current, [name]: { data, isLoading: false, error: null } })),
+      error => setQueries(current => ({ ...current, [name]: { data: undefined, isLoading: false, error } })),
+    );
   }, []);
-  const refresh = () => setVersion(version => version + 1);
-  return <DataContext.Provider value={{ ...state, refresh }}>{children}</DataContext.Provider>;
+  const refresh = useCallback(() => setQueries(current => ({ ...current })), []);
+  return <DataContext.Provider value={{ queries, ensureLoaded, refresh }}>{children}</DataContext.Provider>;
 }
 
 function useQuery(name) {
   const context = useContext(DataContext);
   if (!context) throw new Error('DataProvider is required');
-  return { ...context, data: context.data?.[name] };
+  const { queries, ensureLoaded, refresh } = context;
+  useEffect(() => { ensureLoaded(name); }, [ensureLoaded, name]);
+  return { ...(queries[name] || pending), refresh };
 }
 export const useBudgets = () => useQuery('budgets');
 export const useExpenses = () => useQuery('expenses');

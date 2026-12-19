@@ -1,8 +1,14 @@
 import React from 'react';
 import { nextId } from '../../src/api/demoData.js';
+import { useCategories } from '../../src/api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
-export default function CategoriesPage({ categories, refresh }) {
+export default function CategoriesPage() {
+  const categoryQuery = useCategories();
+  const queries = [categoryQuery];
+  if (queries.some(query => query.error)) return <p>Could not load the demo data.</p>;
+  if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
+  const { data: categories, refresh } = categoryQuery;
     return (
       <>
         <PageTitle>Categories</PageTitle>

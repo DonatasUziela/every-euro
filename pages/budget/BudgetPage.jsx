@@ -1,11 +1,25 @@
-import React from 'react';
-import { adjacentMonth, monthLabel, money, cents, sum } from '../../lib/utils.js';
+import React, { useState } from 'react';
+import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
 import { nextId } from '../../src/api/demoData.js';
+import { useBudgets, useExpenses, useCategories } from '../../src/api/queries.jsx';
+import EnvelopeEditor from './EnvelopeEditor.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
 const palette = [['#dcece5','#30846e'],['#ffebd4','#d98b42'],['#e1e9fa','#6587ce'],['#efe5fb','#996bc9'],['#f5efc9','#ba9e32']];
 
-export default function BudgetPage({ selectedMonth, setMonth, plan, monthly, budgets, categories, setEditing, refresh }) {
+export default function BudgetPage({ selectedMonth, setMonth }) {
+  const [editing, setEditing] = useState(null);
+  const budgetQuery = useBudgets();
+  const expenseQuery = useExpenses();
+  const categoryQuery = useCategories();
+  const queries = [budgetQuery, expenseQuery, categoryQuery];
+  if (queries.some(query => query.error)) return <p>Could not load the demo data.</p>;
+  if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
+  const { data: budgets, refresh } = budgetQuery;
+  const { data: expenses } = expenseQuery;
+  const { data: categories } = categoryQuery;
+  const plan = budgets.get(selectedMonth);
+  const monthly = expenses.filter(expense => monthKey(expense.date) === selectedMonth);
   function createBudget(copy) {
     if(budgets.has(selectedMonth)) return;
     const previous = copy && budgets.get(adjacentMonth(selectedMonth,-1));
@@ -85,6 +99,7 @@ export default function BudgetPage({ selectedMonth, setMonth, plan, monthly, bud
           </label>
           <small id="allocation" className={gap<0?'over':''} aria-live="polite">{gap===0?'Fully allocated':money(Math.abs(gap))+(gap<0?' overallocated':' to allocate')}</small>
         </div>
+        {editing && <EnvelopeEditor key={editing.id ?? 'new'} id={editing.id} plan={plan} categories={categories} onClose={()=>setEditing(null)} onChange={refresh} />}
       </>
     );
   }
