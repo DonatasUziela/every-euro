@@ -88,12 +88,12 @@ create function public.is_household_member(target_household_id uuid)
 returns boolean
 language sql stable security definer
 set search_path = ''
-as $
+as $function$
   select exists (
     select 1 from public.household_members
     where household_id = target_household_id and user_id = (select auth.uid())
   );
-$;
+$function$;
 revoke all on function public.is_household_member(uuid) from public;
 grant execute on function public.is_household_member(uuid) to authenticated;
 
