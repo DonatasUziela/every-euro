@@ -11,14 +11,13 @@ erDiagram
     HOUSEHOLD ||--o{ MONTHLY_BUDGET : owns
     HOUSEHOLD ||--o{ ENVELOPE : owns
     HOUSEHOLD ||--o{ CATEGORY : owns
-    HOUSEHOLD ||--o{ PERSON : owns
     HOUSEHOLD ||--o{ TRANSACTION : owns
     MONTHLY_BUDGET ||--o{ MONTHLY_ENVELOPE : contains
     ENVELOPE ||--o{ MONTHLY_ENVELOPE : identifies
     MONTHLY_ENVELOPE ||--o{ ENVELOPE_CATEGORY : includes
     CATEGORY ||--o{ ENVELOPE_CATEGORY : classifies
     CATEGORY ||--o{ TRANSACTION : classifies
-    PERSON ||--o{ TRANSACTION : spends
+    HOUSEHOLD_MEMBER ||--o{ TRANSACTION : spends
 
     HOUSEHOLD {
         uuid id PK
@@ -66,30 +65,25 @@ erDiagram
         uuid id PK
         uuid household_id FK
         uuid category_id FK
-        uuid person_id FK
+        uuid user_id FK
         decimal amount
         date date
     }
-    PERSON {
-        uuid id PK
-        uuid household_id FK
-        string name
-    }
 ```
 
-- Households and memberships are created and managed directly in the database. A membership links a household to a Supabase Auth user; spending people are separate from login accounts.
+- Households and memberships are created and managed directly in the database. A membership links a household to a Supabase Auth user. Transactions identify the spending user through their household membership.
 - All household members have equal access to that household's budgeting data. Row-level security restricts access to members, and relationships cannot cross households.
 - Store one budget per household per calendar month, using the first day as the month key.
 - Keep a stable envelope ID across months. Each budget can contain that ID at most once. The monthly record holds the editable name, planned amount and links to categories.
 - Manage categories independently. Assign categories from the envelope editor only. Each envelope can include multiple categories, and each category can belong to at most one envelope per month.
-- Keep transactions linked to a category and person. The transaction date determines which month's category assignments apply. Changing those assignments leaves transaction records intact.
+- Keep transactions linked to a category and household member. The transaction date determines which month's category assignments apply. Changing those assignments leaves transaction records intact.
 - Calculate envelope spending by summing matching transactions for the month. Remaining funds equal the planned amount minus spending. Unallocated income equals monthly income minus all planned amounts.
 
 ## Database setup
 
 Run `supabase/schema.sql` in the Supabase SQL Editor to recreate the budgeting tables. **This deletes existing budgeting data**, but leaves authentication users and the persistence demo table intact. It does not update the application to use these tables.
 
-Create a household and add an existing Supabase Auth user's UUID to `household_members` directly in the SQL Editor. To populate an example instead, edit the user UUID in `supabase/seed-december.sql` and run it after the schema. Each run creates a separate sample household. Add or remove members directly in the database; the app cannot manage households or memberships.
+Create a household and add an existing Supabase Auth user's UUID to `household_members` directly in the SQL Editor. To populate an example instead, edit the user UUID in `supabase/seed-december.sql` and run it after the schema. Each run creates a separate sample household. Add or remove members directly in the database; the app cannot manage households or memberships. A member with recorded transactions cannot be removed (and their Auth account cannot be deleted) until those transactions are reassigned or deleted.
 
 ## Iteration 1 — Independent monthly budgets
 
