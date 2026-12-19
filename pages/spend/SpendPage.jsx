@@ -4,58 +4,151 @@ import { useExpenses, useCategories, usePeople, useMutations } from '../../src/a
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
 export default function SpendPage() {
-  const {mutate, isDemo} = useMutations();
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const { mutate, isDemo } = useMutations();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const peopleQuery = usePeople();
   const queries = [expenseQuery, categoryQuery, peopleQuery];
-  if (queries.some(query => query.error)) return <p>Could not load data.</p>;
-  if (queries.some(query => query.isLoading)) return <p>Loading…</p>;
+  if (queries.some((query) => query.error)) return <p>Could not load data.</p>;
+  if (queries.some((query) => query.isLoading)) return <p>Loading…</p>;
   const { data: expenses } = expenseQuery;
   const { data: categories } = categoryQuery;
   const { data: people } = peopleQuery;
-    return (
-      <>
-        <PageTitle>Add spend</PageTitle>
-        <form className="panel" onSubmit={async event=>{event.preventDefault(); const form=event.currentTarget, data=new FormData(form); const personName=data.get('person'); const personId=isDemo ? [...people].find(([,name])=>name===personName)?.[0] : personName; const category=[...categories.keys()].find(id=>String(id)===data.get('category')); setBusy(true);setError('');try { await mutate('createExpense',{date:data.get('date')||localDate(),category,personId,personName,amount:cents(data.get('amount'))});form.reset(); } catch {setError('Could not save spending. Try again.');} finally {setBusy(false);}}}>
-          <label>
-            Amount (€)
-            <input name="amount" type="number" inputMode="decimal" min={.01} max={999999999} step=".01" required defaultValue="" />
-          </label>
-          <label>
-            Date (optional)
-            <input type="date" name="date" defaultValue={localDate()} />
-          </label>
-          <label>
-            Category
-            <select name="category" required defaultValue="">
-              <option value="">Choose category</option>
-              {[...categories].map(([id,name])=><option key={id} value={id}>{name}</option>)}
+  return (
+    <>
+      <PageTitle>Add spend</PageTitle>
+      <form
+        className="panel"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget,
+            data = new FormData(form);
+          const personName = data.get('person');
+          const personId = isDemo
+            ? [...people].find(([, name]) => name === personName)?.[0]
+            : personName;
+          const category = [...categories.keys()].find((id) => String(id) === data.get('category'));
+          setBusy(true);
+          setError('');
+          try {
+            await mutate('createExpense', {
+              date: data.get('date') || localDate(),
+              category,
+              personId,
+              personName,
+              amount: cents(data.get('amount')),
+            });
+            form.reset();
+          } catch {
+            setError('Could not save spending. Try again.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Amount (€)
+          <input
+            name="amount"
+            type="number"
+            inputMode="decimal"
+            min={0.01}
+            max={999999999}
+            step=".01"
+            required
+            defaultValue=""
+          />
+        </label>
+        <label>
+          Date (optional)
+          <input type="date" name="date" defaultValue={localDate()} />
+        </label>
+        <label>
+          Category
+          <select name="category" required defaultValue="">
+            <option value="">Choose category</option>
+            {[...categories].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Person
+          {isDemo ? (
+            <input
+              list="people"
+              name="person"
+              required
+              maxLength={45}
+              pattern=".*\S.*"
+              placeholder="Choose or enter a name"
+            />
+          ) : (
+            <select name="person" required defaultValue="">
+              <option value="">Choose member</option>
+              {[...people].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
             </select>
-          </label>
-          <label>
-            Person
-            {isDemo ? <input list="people" name="person" required maxLength={45} pattern=".*\S.*" placeholder="Choose or enter a name" /> : <select name="person" required defaultValue=""><option value="">Choose member</option>{[...people].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>}
-          </label>
-          {isDemo && <datalist id="people">{[...people].map(([id,name])=><option key={id} value={name} />)}</datalist>}
-          <button className="primary" disabled={busy}>Save spend</button>
-          {error && <p role="alert">{error}</p>}
-        </form>
-        <div className="heading row"><h2>Recent spending</h2></div>
+          )}
+        </label>
+        {isDemo && (
+          <datalist id="people">
+            {[...people].map(([id, name]) => (
+              <option key={id} value={name} />
+            ))}
+          </datalist>
+        )}
+        <button className="primary" disabled={busy}>
+          Save spend
+        </button>
         {error && <p role="alert">{error}</p>}
-        <section className="panel">
-          {expenses.length?expenses.map(e=>(
+      </form>
+      <div className="heading row">
+        <h2>Recent spending</h2>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <section className="panel">
+        {expenses.length ? (
+          expenses.map((e) => (
             <div className="line row" key={e.id}>
-              <div style={{flex:1}}>
+              <div style={{ flex: 1 }}>
                 <b>{categories.get(e.category)}</b>
-                <small><time dateTime={e.date}>{e.date}</time>{' · '}{people.get(e.personId)}</small>
+                <small>
+                  <time dateTime={e.date}>{e.date}</time>
+                  {' · '}
+                  {people.get(e.personId)}
+                </small>
               </div>
               <b>{money(e.amount)}</b>
-              <button disabled={busy} onClick={async()=>{setBusy(true);setError('');try {await mutate('deleteExpense',e.id);} catch {setError('Could not delete spending. Try again.');} finally {setBusy(false);}}}>Delete</button>
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError('');
+                  try {
+                    await mutate('deleteExpense', e.id);
+                  } catch {
+                    setError('Could not delete spending. Try again.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Delete
+              </button>
             </div>
-          )):<div className="line">No spending yet.</div>}
-        </section>
-      </>
-    );
-  }
+          ))
+        ) : (
+          <div className="line">No spending yet.</div>
+        )}
+      </section>
+    </>
+  );
+}
