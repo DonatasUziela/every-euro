@@ -7,7 +7,8 @@ export default function SpendPage() {
   const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [editingId, setEditingId] = useState(null);
+    [editingId, setEditingId] = useState(null),
+    [categoryFilter, setCategoryFilter] = useState('all');
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const peopleQuery = usePeople();
@@ -17,6 +18,12 @@ export default function SpendPage() {
   const { data: expenses } = expenseQuery;
   const { data: categories } = categoryQuery;
   const { data: people } = peopleQuery;
+  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
+  const filteredExpenses = expenses.filter((expense) => {
+    if (categoryFilter === 'all') return true;
+    if (categoryFilter === 'unknown') return !categories.has(expense.category);
+    return `category:${expense.category}` === categoryFilter;
+  });
   return (
     <>
       <PageTitle>Add spend</PageTitle>
@@ -72,7 +79,7 @@ export default function SpendPage() {
           Category
           <select name="category" defaultValue="">
             <option value="">[Unknown]</option>
-            {[...categories].sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
+            {sortedCategories.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -119,11 +126,30 @@ export default function SpendPage() {
       </form>
       <div className="heading row">
         <h2>Recent spending</h2>
+        <label>
+          Filter by category
+          <select
+            value={categoryFilter}
+            onChange={(event) => {
+              setCategoryFilter(event.target.value);
+              setEditingId(null);
+              setError('');
+            }}
+          >
+            <option value="all">All categories</option>
+            <option value="unknown">[Unknown]</option>
+            {sortedCategories.map(([id, name]) => (
+              <option key={id} value={`category:${id}`}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {error && <p role="alert">{error}</p>}
       <section className="panel">
-        {expenses.length ? (
-          expenses.map((e) => (
+        {filteredExpenses.length ? (
+          filteredExpenses.map((e) => (
             <div className="line row" key={e.id}>
               {editingId === e.id ? (
                 <form
@@ -221,7 +247,9 @@ export default function SpendPage() {
             </div>
           ))
         ) : (
-          <div className="line">No spending yet.</div>
+          <div className="line">
+            {expenses.length ? 'No spending in this category.' : 'No spending yet.'}
+          </div>
         )}
       </section>
     </>
