@@ -1,4 +1,4 @@
-import { cents } from '../../lib/utils.js';
+import { cents } from '../lib/utils.js';
 
 // A household must be selected explicitly before data can be combined.
 export async function householdFor(client, userId) {

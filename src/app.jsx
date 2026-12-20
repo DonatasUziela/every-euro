@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { monthKey, localDate } from './lib/utils.js';
-import { DataProvider } from './src/api/queries.jsx';
+import { DataProvider } from './api/queries.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
 import SpendPage from './pages/spend/SpendPage.jsx';
 import CategoriesPage from './pages/categories/CategoriesPage.jsx';
-import { householdFor } from './src/api/supabase.js';
+import { householdFor } from './api/supabase.js';
 
 function App({ onSignOut }) {
   const [route, setRoute] = useState(location.hash || '#budget');
