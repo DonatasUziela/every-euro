@@ -6,7 +6,8 @@ import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 export default function SpendPage() {
   const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [editingId, setEditingId] = useState(null);
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const peopleQuery = usePeople();
@@ -124,32 +125,99 @@ export default function SpendPage() {
         {expenses.length ? (
           expenses.map((e) => (
             <div className="line row" key={e.id}>
-              <div style={{ flex: 1 }}>
-                <b>{categories.get(e.category) ?? '[Unknown]'}</b>
-                <small>
-                  <time dateTime={e.date}>{e.date}</time>
-                  {' · '}
-                  {people.get(e.personId)}
-                </small>
-                {e.comment && <small>{e.comment}</small>}
-              </div>
-              <b>{money(e.amount)}</b>
-              <button
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError('');
-                  try {
-                    await mutate('deleteExpense', e.id);
-                  } catch {
-                    setError('Could not delete spending. Try again.');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                Delete
-              </button>
+              {editingId === e.id ? (
+                <form
+                  style={{ flex: 1 }}
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const data = new FormData(event.currentTarget);
+                    setBusy(true);
+                    setError('');
+                    try {
+                      await mutate('updateExpense', e.id, {
+                        amount: cents(data.get('amount')),
+                        comment: data.get('comment').trim() || null,
+                      });
+                      setEditingId(null);
+                    } catch {
+                      setError('Could not update spending. Try again.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <label>
+                    Amount (€)
+                    <input
+                      name="amount"
+                      type="number"
+                      inputMode="decimal"
+                      min={0.01}
+                      max={999999999}
+                      step=".01"
+                      required
+                      defaultValue={(e.amount / 100).toFixed(2)}
+                    />
+                  </label>
+                  <label>
+                    Comment (optional)
+                    <input name="comment" type="text" defaultValue={e.comment ?? ''} />
+                  </label>
+                  <div className="row">
+                    <button className="primary" disabled={busy}>
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingId(null);
+                        setError('');
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div style={{ flex: 1 }}>
+                    <b>{categories.get(e.category) ?? '[Unknown]'}</b>
+                    <small>
+                      <time dateTime={e.date}>{e.date}</time>
+                      {' · '}
+                      {people.get(e.personId)}
+                    </small>
+                    {e.comment && <small>{e.comment}</small>}
+                  </div>
+                  <b>{money(e.amount)}</b>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingId(e.id);
+                      setError('');
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError('');
+                      try {
+                        await mutate('deleteExpense', e.id);
+                      } catch {
+                        setError('Could not delete spending. Try again.');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
             </div>
           ))
         ) : (

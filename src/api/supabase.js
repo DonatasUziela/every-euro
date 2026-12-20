@@ -131,6 +131,14 @@ export function supabaseMutations(client, household) {
           comment: expense.comment ?? null,
         }),
       ),
+    updateExpense: (id, changes) =>
+      one(
+        client
+          .from('transactions')
+          .update({ amount: changes.amount / 100, comment: changes.comment ?? null })
+          .eq('household_id', household)
+          .eq('id', id),
+      ),
     deleteExpense: (id) =>
       one(client.from('transactions').delete().eq('household_id', household).eq('id', id)),
     createBudget: (month, previous) =>

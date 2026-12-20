@@ -33,6 +33,11 @@ function demoMutations() {
       demo.expenses.unshift({ id: demo.nextId(), ...expense });
       demo.expenses.sort((a, b) => b.date.localeCompare(a.date));
     },
+    updateExpense: async (id, changes) => {
+      const expense = demo.expenses.find((e) => e.id === id);
+      if (!expense) throw new Error('No matching record was updated.');
+      Object.assign(expense, changes);
+    },
     deleteExpense: async (id) => {
       const index = demo.expenses.findIndex((e) => e.id === id);
       if (index >= 0) demo.expenses.splice(index, 1);
@@ -63,6 +68,7 @@ function demoMutations() {
 const resources = {
   createCategory: 'categories',
   createExpense: 'expenses',
+  updateExpense: 'expenses',
   deleteExpense: 'expenses',
   deleteCategory: ['categories', 'expenses', 'budgets'],
   createBudget: 'budgets',
