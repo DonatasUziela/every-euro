@@ -72,6 +72,27 @@ test('spending can be saved without a comment', async () => {
   });
   assert.equal(client.calls[1][1].comment, null);
 });
+test('spending edits update only amount and comment within the household', async () => {
+  const client = fakeClient();
+  await supabaseMutations(client, 'house').updateExpense('expense', {
+    amount: 1234,
+    comment: null,
+  });
+  assert.deepEqual(client.calls, [
+    ['from', 'transactions'],
+    ['update', { amount: 12.34, comment: null }],
+    ['eq', 'household_id', 'house'],
+    ['eq', 'id', 'expense'],
+    ['select', 'id'],
+  ]);
+  await assert.rejects(
+    supabaseMutations(fakeClient({ data: [], error: null }), 'house').updateExpense('missing', {
+      amount: 100,
+      comment: 'Updated',
+    }),
+    /No matching record/,
+  );
+});
 test('spending loader returns comments and preserves older empty comments', async () => {
   const rows = [
     {
