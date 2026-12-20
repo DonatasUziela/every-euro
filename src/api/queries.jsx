@@ -110,7 +110,7 @@ export function DataProvider({ children, client, household, userId }) {
     }
   }
   return (
-    <DataContext.Provider value={{ queries, ensureLoaded, mutate, isDemo: !client }}>
+    <DataContext.Provider value={{ queries, ensureLoaded, mutate, isDemo: !client, userId }}>
       {children}
     </DataContext.Provider>
   );
