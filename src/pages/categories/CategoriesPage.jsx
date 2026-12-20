@@ -6,7 +6,8 @@ export default function CategoriesPage() {
   const categoryQuery = useCategories();
   const { mutate } = useMutations();
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [editingId, setEditingId] = useState(null);
   const queries = [categoryQuery];
   if (queries.some((query) => query.error)) return <p>Could not load data.</p>;
   if (queries.some((query) => query.isLoading)) return <p>Loading…</p>;
@@ -43,32 +44,98 @@ export default function CategoriesPage() {
         <button className="primary" disabled={busy}>
           Create category
         </button>
-        {error && <p role="alert">{error}</p>}
       </form>
       <div className="heading row">
         <h2>All categories</h2>
       </div>
+      {error && <p role="alert">{error}</p>}
       <section className="panel">
         {[...categories].reverse().map(([id, name]) => (
           <div className="line row" key={id}>
-            <b style={{ flex: 1 }}>{name}</b>
-            <button
-              disabled={busy}
-              onClick={async () => {
-                if (!confirm(`Delete ${name}? Its spending will become uncategorized.`)) return;
-                setBusy(true);
-                setError('');
-                try {
-                  await mutate('deleteCategory', id);
-                } catch {
-                  setError('Could not delete the category. Try again.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Delete
-            </button>
+            {editingId === id ? (
+              <form
+                style={{ flex: 1 }}
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const newName = new FormData(event.currentTarget).get('title').trim();
+                  if (
+                    [...categories].some(
+                      ([otherId, otherName]) =>
+                        otherId !== id && otherName.toLowerCase() === newName.toLowerCase(),
+                    )
+                  ) {
+                    setError('That category already exists.');
+                    return;
+                  }
+                  setBusy(true);
+                  setError('');
+                  try {
+                    await mutate('updateCategory', id, newName);
+                    setEditingId(null);
+                  } catch {
+                    setError('Could not rename the category. Try again.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <label>
+                  Category name
+                  <input
+                    name="title"
+                    required
+                    pattern=".*\S.*"
+                    maxLength={45}
+                    defaultValue={name}
+                  />
+                </label>
+                <div className="row">
+                  <button className="primary" disabled={busy}>
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingId(null);
+                      setError('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <b style={{ flex: 1 }}>{name}</b>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setEditingId(id);
+                    setError('');
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!confirm(`Delete ${name}? Its spending will become uncategorized.`)) return;
+                    setBusy(true);
+                    setError('');
+                    try {
+                      await mutate('deleteCategory', id);
+                    } catch {
+                      setError('Could not delete the category. Try again.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              </>
+            )}
           </div>
         ))}
       </section>
