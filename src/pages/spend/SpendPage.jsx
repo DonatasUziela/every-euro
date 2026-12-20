@@ -4,7 +4,7 @@ import { useExpenses, useCategories, usePeople, useMutations } from '../../api/q
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
 export default function SpendPage() {
-  const { mutate, isDemo } = useMutations();
+  const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const expenseQuery = useExpenses();
@@ -89,7 +89,7 @@ export default function SpendPage() {
               placeholder="Choose or enter a name"
             />
           ) : (
-            <select name="person" required defaultValue="">
+            <select name="person" required defaultValue={people.has(userId) ? userId : ''}>
               <option value="">Choose member</option>
               {[...people].map(([id, name]) => (
                 <option key={id} value={id}>
