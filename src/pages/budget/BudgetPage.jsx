@@ -198,7 +198,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 <div>
                   <b>{e.name}</b>
                   <small>
-                    {[...categories]
+                    {[[null, '[Unknown]'], ...categories]
                       .filter(([key]) => e.categoryIds.has(key))
                       .map(([, name]) => name)
                       .join(' · ') || 'No categories'}

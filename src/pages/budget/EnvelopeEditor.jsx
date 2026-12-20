@@ -28,7 +28,9 @@ export default function EnvelopeEditor({
       return alert('That envelope already exists.');
     const selected = data
       .getAll('category')
-      .map((value) => [...categories.keys()].find((key) => String(key) === value));
+      .map((value) =>
+        value === '' ? null : [...categories.keys()].find((key) => String(key) === value),
+      );
     if (!selected.length) return alert('Choose at least one category.');
     onSave(id, { name, limit: cents(data.get('amount')), categoryIds: selected });
   }
@@ -61,12 +63,12 @@ export default function EnvelopeEditor({
         </label>
         <fieldset>
           <legend>Categories</legend>
-          {[...categories].map(([key, name]) => {
+          {[[null, '[Unknown]'], ...categories].map(([key, name]) => {
             const owner = [...plan.envelopes.values()].find((e) => e.categoryIds.has(key)),
               checked = !!current && owner === current;
             return (
-              <label key={key}>
-                <input type="checkbox" name="category" value={key} defaultChecked={checked} />{' '}
+              <label key={key ?? 'unknown'}>
+                <input type="checkbox" name="category" value={key ?? ''} defaultChecked={checked} />{' '}
                 {name}
                 {!checked && owner ? ' · ' + owner.name : ''}
               </label>

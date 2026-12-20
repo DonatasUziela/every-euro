@@ -50,8 +50,25 @@ export default function CategoriesPage() {
       </div>
       <section className="panel">
         {[...categories].reverse().map(([id, name]) => (
-          <div className="line" key={id}>
-            <b>{name}</b>
+          <div className="line row" key={id}>
+            <b style={{ flex: 1 }}>{name}</b>
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (!confirm(`Delete ${name}? Its spending will become uncategorized.`)) return;
+                setBusy(true);
+                setError('');
+                try {
+                  await mutate('deleteCategory', id);
+                } catch {
+                  setError('Could not delete the category. Try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Delete
+            </button>
           </div>
         ))}
       </section>

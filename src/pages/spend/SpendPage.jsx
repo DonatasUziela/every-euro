@@ -29,7 +29,8 @@ export default function SpendPage() {
           const personId = isDemo
             ? [...people].find(([, name]) => name === personName)?.[0]
             : personName;
-          const category = [...categories.keys()].find((id) => String(id) === data.get('category'));
+          const category =
+            [...categories.keys()].find((id) => String(id) === data.get('category')) ?? null;
           setBusy(true);
           setError('');
           try {
@@ -68,8 +69,8 @@ export default function SpendPage() {
         </label>
         <label>
           Category
-          <select name="category" required defaultValue="">
-            <option value="">Choose category</option>
+          <select name="category" defaultValue="">
+            <option value="">[Unknown]</option>
             {[...categories].map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -124,7 +125,7 @@ export default function SpendPage() {
           expenses.map((e) => (
             <div className="line row" key={e.id}>
               <div style={{ flex: 1 }}>
-                <b>{categories.get(e.category)}</b>
+                <b>{categories.get(e.category) ?? '[Unknown]'}</b>
                 <small>
                   <time dateTime={e.date}>{e.date}</time>
                   {' · '}

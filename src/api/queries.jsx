@@ -19,6 +19,12 @@ const pending = { data: undefined, isLoading: true, error: null };
 function demoMutations() {
   return {
     createCategory: async (name) => demo.categories.set(demo.nextId(), name),
+    deleteCategory: async (id) => {
+      demo.categories.delete(id);
+      for (const expense of demo.expenses) if (expense.category === id) expense.category = null;
+      for (const budget of demo.budgets.values())
+        for (const envelope of budget.envelopes.values()) envelope.categoryIds.delete(id);
+    },
     createExpense: async (expense) => {
       if (expense.personId === undefined) {
         expense.personId = demo.nextId();
@@ -58,6 +64,7 @@ const resources = {
   createCategory: 'categories',
   createExpense: 'expenses',
   deleteExpense: 'expenses',
+  deleteCategory: ['categories', 'expenses', 'budgets'],
   createBudget: 'budgets',
   saveIncome: 'budgets',
   saveEnvelope: 'budgets',
@@ -94,18 +101,24 @@ export function DataProvider({ children, client, household, userId }) {
   );
   async function mutate(name, ...args) {
     await mutations[name](...args);
-    const resource = resources[name];
+    const affected = [resources[name]].flat();
     // Keep the last data visible while refreshing; a failed refresh is not a failed write.
     try {
-      const data = await source[resource]();
+      const results = await Promise.all(
+        affected.map(async (resource) => [resource, await source[resource]()]),
+      );
       setQueries((current) => ({
         ...current,
-        [resource]: { data, isLoading: false, error: null },
+        ...Object.fromEntries(
+          results.map(([resource, data]) => [resource, { data, isLoading: false, error: null }]),
+        ),
       }));
     } catch (error) {
       setQueries((current) => ({
         ...current,
-        [resource]: { data: undefined, isLoading: false, error },
+        ...Object.fromEntries(
+          affected.map((resource) => [resource, { data: undefined, isLoading: false, error }]),
+        ),
       }));
     }
   }
