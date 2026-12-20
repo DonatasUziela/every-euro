@@ -39,8 +39,10 @@ export default function EnvelopeEditor({
       .filter(([key]) => key !== id)
       .flatMap(([, envelope]) => [...envelope.categoryIds]),
   );
-  const availableCategories = [[null, '[Unknown]'], ...[...categories].sort(([, a], [, b]) => a.localeCompare(b))]
-    .filter(([key]) => !assignedElsewhere.has(key));
+  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
+  const availableCategories = [[null, '[Unknown]'], ...sortedCategories].filter(
+    ([key]) => !assignedElsewhere.has(key),
+  );
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
