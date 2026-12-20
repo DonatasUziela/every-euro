@@ -19,6 +19,10 @@ const pending = { data: undefined, isLoading: true, error: null };
 function demoMutations() {
   return {
     createCategory: async (name) => demo.categories.set(demo.nextId(), name),
+    updateCategory: async (id, name) => {
+      if (!demo.categories.has(id)) throw new Error('No matching record was updated.');
+      demo.categories.set(id, name);
+    },
     deleteCategory: async (id) => {
       demo.categories.delete(id);
       for (const expense of demo.expenses) if (expense.category === id) expense.category = null;
@@ -67,6 +71,7 @@ function demoMutations() {
 }
 const resources = {
   createCategory: 'categories',
+  updateCategory: 'categories',
   createExpense: 'expenses',
   updateExpense: 'expenses',
   deleteExpense: 'expenses',

@@ -177,6 +177,22 @@ test('uncategorized spending and category deletion use household-scoped writes',
   ]);
 });
 
+test('category rename updates the matching household record and reports missing records', async () => {
+  const client = fakeClient();
+  await supabaseMutations(client, 'house').updateCategory('cat', 'Groceries');
+  assert.deepEqual(client.calls, [
+    ['from', 'categories'],
+    ['update', { name: 'Groceries' }],
+    ['eq', 'household_id', 'house'],
+    ['eq', 'id', 'cat'],
+    ['select', 'id'],
+  ]);
+  await assert.rejects(
+    supabaseMutations(fakeClient({ data: [], error: null }), 'house').updateCategory('missing', 'Food'),
+    /No matching record/,
+  );
+});
+
 test('unknown category is sent as null when saving an envelope', async () => {
   const client = fakeClient();
   await supabaseMutations(client, 'house').saveEnvelope({ id: 'budget' }, null, {
