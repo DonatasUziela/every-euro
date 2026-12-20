@@ -34,7 +34,13 @@ export default function EnvelopeEditor({
     if (!selected.length) return alert('Choose at least one category.');
     onSave(id, { name, limit: cents(data.get('amount')), categoryIds: selected });
   }
-  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
+  const assignedElsewhere = new Set(
+    [...plan.envelopes]
+      .filter(([key]) => key !== id)
+      .flatMap(([, envelope]) => [...envelope.categoryIds]),
+  );
+  const availableCategories = [[null, '[Unknown]'], ...[...categories].sort(([, a], [, b]) => a.localeCompare(b))]
+    .filter(([key]) => !assignedElsewhere.has(key));
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
@@ -64,21 +70,21 @@ export default function EnvelopeEditor({
         </label>
         <fieldset>
           <legend>Categories</legend>
-          {[[null, '[Unknown]'], ...sortedCategories].map(([key, name]) => {
-            const owner = [...plan.envelopes.values()].find((e) => e.categoryIds.has(key)),
-              checked = !!current && owner === current;
-            return (
-              <label key={key ?? 'unknown'}>
-                <input type="checkbox" name="category" value={key ?? ''} defaultChecked={checked} />{' '}
-                {name}
-                {!checked && owner ? ' · ' + owner.name : ''}
-              </label>
-            );
-          })}
+          {availableCategories.map(([key, name]) => (
+            <label key={key ?? 'unknown'}>
+              <input
+                type="checkbox"
+                name="category"
+                value={key ?? ''}
+                defaultChecked={current?.categoryIds.has(key) ?? false}
+              />{' '}
+              {name}
+            </label>
+          ))}
         </fieldset>
         <small>
-          Selecting a category moves it and this month’s spending here. Create more on the
-          Categories page.
+          Only categories not assigned to another envelope are shown. Create more on the Categories
+          page.
         </small>
         <div className="row">
           <button type="button" onClick={onClose}>
