@@ -118,6 +118,8 @@ export function supabaseMutations(client, household) {
   return {
     createCategory: (name) =>
       check(client.from('categories').insert({ household_id: household, name })),
+    updateCategory: (id, name) =>
+      one(client.from('categories').update({ name }).eq('household_id', household).eq('id', id)),
     deleteCategory: (id) =>
       one(client.from('categories').delete().eq('household_id', household).eq('id', id)),
     createExpense: (expense) =>
