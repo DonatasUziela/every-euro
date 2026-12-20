@@ -72,7 +72,7 @@ export default function SpendPage() {
           Category
           <select name="category" defaultValue="">
             <option value="">[Unknown]</option>
-            {[...categories].map(([id, name]) => (
+            {[...categories].sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
               </option>
