@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { supabaseMutations } from '../src/api/supabase.js';
+import { supabaseLoaders, supabaseMutations } from '../src/api/supabase.js';
 
 function fakeClient(result = { data: [{ id: 'row' }], error: null }) {
   const calls = [];
@@ -45,6 +45,7 @@ test('spending records selected household member and converts cents', async () =
     personId: 'other-user',
     amount: 1234,
     date: '2026-12-19',
+    comment: 'School supplies',
   });
   assert.deepEqual(client.calls, [
     ['from', 'transactions'],
@@ -56,9 +57,49 @@ test('spending records selected household member and converts cents', async () =
         user_id: 'other-user',
         amount: 12.34,
         date: '2026-12-19',
+        comment: 'School supplies',
       },
     ],
   ]);
+});
+test('spending can be saved without a comment', async () => {
+  const client = fakeClient();
+  await supabaseMutations(client, 'house').createExpense({
+    category: 'cat',
+    personId: 'user',
+    amount: 100,
+    date: '2026-12-19',
+  });
+  assert.equal(client.calls[1][1].comment, null);
+});
+test('spending loader returns comments and preserves older empty comments', async () => {
+  const rows = [
+    {
+      id: '1',
+      date: '2026-12-19',
+      category_id: 'cat',
+      user_id: 'user',
+      amount: 12.34,
+      comment: 'Books',
+    },
+    { id: '2', date: '2026-12-18', category_id: 'cat', user_id: 'user', amount: 1, comment: null },
+  ];
+  const client = {
+    from(table) {
+      assert.equal(table, 'transactions');
+      return {
+        select(columns) {
+          assert.ok(columns.split(',').includes('comment'));
+          return { eq: async () => ({ data: rows, error: null }) };
+        },
+      };
+    },
+  };
+  const expenses = await supabaseLoaders(client, 'house', 'user').expenses();
+  assert.deepEqual(
+    expenses.map((expense) => expense.comment),
+    ['Books', null],
+  );
 });
 test('envelope and budget operations send household and relationship IDs', async () => {
   const client = fakeClient();

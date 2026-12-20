@@ -39,6 +39,7 @@ export default function SpendPage() {
               personId,
               personName,
               amount: cents(data.get('amount')),
+              comment: data.get('comment').trim() || null,
             });
             form.reset();
           } catch {
@@ -98,6 +99,10 @@ export default function SpendPage() {
             </select>
           )}
         </label>
+        <label>
+          Comment (optional)
+          <input name="comment" type="text" placeholder="What was bought?" />
+        </label>
         {isDemo && (
           <datalist id="people">
             {[...people].map(([id, name]) => (
@@ -125,6 +130,7 @@ export default function SpendPage() {
                   {' · '}
                   {people.get(e.personId)}
                 </small>
+                {e.comment && <small>{e.comment}</small>}
               </div>
               <b>{money(e.amount)}</b>
               <button

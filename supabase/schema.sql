@@ -84,6 +84,7 @@ create table public.transactions (
   user_id uuid not null,
   amount numeric(12,2) not null check (amount > 0),
   date date not null default current_date,
+  comment text,
   foreign key (category_id, household_id) references public.categories(id, household_id),
   foreign key (household_id, user_id) references public.household_members(household_id, user_id)
 );
