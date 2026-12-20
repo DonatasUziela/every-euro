@@ -111,6 +111,17 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const planned = sum([...plan.envelopes.values()].map((e) => e.limit)),
     spent = sum(monthly.map((e) => e.amount));
   const gap = plan.income - planned;
+  const envelopes = [...plan.envelopes].map(([id, envelope]) => {
+    const used = sum(
+      monthly
+        .filter((expense) => envelope.categoryIds.has(expense.category))
+        .map((expense) => expense.amount),
+    );
+    return { id, envelope, used, left: envelope.limit - used };
+  });
+  envelopes.sort(
+    (a, b) => Number(b.left < 0) - Number(a.left < 0) || b.envelope.limit - a.envelope.limit,
+  );
   return (
     <>
       <PageTitle
@@ -163,11 +174,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       </div>
       <section className="panel">
         {plan.envelopes.size ? (
-          [...plan.envelopes].map(([id, e], index) => {
-            const used = sum(
-              monthly.filter((x) => e.categoryIds.has(x.category)).map((x) => x.amount),
-            );
-            const left = e.limit - used;
+          envelopes.map(({ id, envelope: e, used, left }, index) => {
             const [tint, color] = palette[index % palette.length];
             return (
               <div
