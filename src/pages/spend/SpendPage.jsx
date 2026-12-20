@@ -8,7 +8,8 @@ export default function SpendPage() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
-    [categoryFilter, setCategoryFilter] = useState('all');
+    [categoryFilter, setCategoryFilter] = useState('all'),
+    [memberFilter, setMemberFilter] = useState('all');
   const expenseQuery = useExpenses();
   const categoryQuery = useCategories();
   const peopleQuery = usePeople();
@@ -20,10 +21,12 @@ export default function SpendPage() {
   const { data: people } = peopleQuery;
   const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
   const filteredExpenses = expenses.filter((expense) => {
+    if (memberFilter !== 'all' && `member:${expense.personId}` !== memberFilter) return false;
     if (categoryFilter === 'all') return true;
     if (categoryFilter === 'unknown') return !categories.has(expense.category);
     return `category:${expense.category}` === categoryFilter;
   });
+  const total = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
   return (
     <>
       <PageTitle>Add spend</PageTitle>
@@ -145,6 +148,24 @@ export default function SpendPage() {
             ))}
           </select>
         </label>
+        <label>
+          Filter by member
+          <select
+            value={memberFilter}
+            onChange={(event) => {
+              setMemberFilter(event.target.value);
+              setEditingId(null);
+              setError('');
+            }}
+          >
+            <option value="all">All members</option>
+            {[...people].map(([id, name]) => (
+              <option key={id} value={`member:${id}`}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {error && <p role="alert">{error}</p>}
       <section className="panel">
@@ -248,10 +269,15 @@ export default function SpendPage() {
           ))
         ) : (
           <div className="line">
-            {expenses.length ? 'No spending in this category.' : 'No spending yet.'}
+            {expenses.length ? 'No spending matches the selected filters.' : 'No spending yet.'}
           </div>
         )}
+        <div className="line row">
+          <b style={{ flex: 1 }}>Total</b>
+          <b>{money(total)}</b>
+        </div>
       </section>
     </>
   );
 }
+
