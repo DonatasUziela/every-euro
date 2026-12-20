@@ -63,7 +63,8 @@ export default function EnvelopeEditor({
         </label>
         <fieldset>
           <legend>Categories</legend>
-          {[[null, '[Unknown]'], ...categories].map(([key, name]) => {
+          {[[null, '[Unknown]'], ...[...categories].sort(([, a], [, b]) => a.localeCompare(b))].map(
+            ([key, name]) => {
             const owner = [...plan.envelopes.values()].find((e) => e.categoryIds.has(key)),
               checked = !!current && owner === current;
             return (
@@ -73,7 +74,8 @@ export default function EnvelopeEditor({
                 {!checked && owner ? ' · ' + owner.name : ''}
               </label>
             );
-          })}
+            },
+          )}
         </fieldset>
         <small>
           Selecting a category moves it and this month’s spending here. Create more on the
