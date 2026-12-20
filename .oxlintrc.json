@@ -9,7 +9,7 @@
     "react/set-state-in-effect": "off"
   },
   "overrides": [
-    { "files": ["api/**/*.mjs", "tests/**/*.js"], "env": { "node": true } }
+    { "files": ["api/**/*.mjs", "src/api/supabase-client/config.mjs", "tests/**/*.js"], "env": { "node": true } }
   ],
   "ignorePatterns": ["dist/**", "node_modules/**"]
 }
