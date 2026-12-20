@@ -34,6 +34,7 @@ export default function EnvelopeEditor({
     if (!selected.length) return alert('Choose at least one category.');
     onSave(id, { name, limit: cents(data.get('amount')), categoryIds: selected });
   }
+  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
@@ -63,7 +64,7 @@ export default function EnvelopeEditor({
         </label>
         <fieldset>
           <legend>Categories</legend>
-          {[[null, '[Unknown]'], ...categories].map(([key, name]) => {
+          {[[null, '[Unknown]'], ...sortedCategories].map(([key, name]) => {
             const owner = [...plan.envelopes.values()].find((e) => e.categoryIds.has(key)),
               checked = !!current && owner === current;
             return (

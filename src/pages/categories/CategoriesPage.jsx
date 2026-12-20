@@ -50,7 +50,7 @@ export default function CategoriesPage() {
       </div>
       {error && <p role="alert">{error}</p>}
       <section className="panel">
-        {[...categories].reverse().map(([id, name]) => (
+        {[...categories].sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
           <div className="line row" key={id}>
             {editingId === id ? (
               <form

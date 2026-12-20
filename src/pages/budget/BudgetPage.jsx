@@ -27,6 +27,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const { data: budgets } = budgetQuery;
   const { data: expenses } = expenseQuery;
   const { data: categories } = categoryQuery;
+  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
   const plan = budgets.get(selectedMonth);
   const monthly = expenses.filter((expense) => monthKey(expense.date) === selectedMonth);
   async function perform(name, ...args) {
@@ -198,7 +199,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 <div>
                   <b>{e.name}</b>
                   <small>
-                    {[[null, '[Unknown]'], ...categories]
+                    {[[null, '[Unknown]'], ...sortedCategories]
                       .filter(([key]) => e.categoryIds.has(key))
                       .map(([, name]) => name)
                       .join(' · ') || 'No categories'}
