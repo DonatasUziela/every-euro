@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { localDate, cents, money } from '../../lib/utils.js';
-import { useExpenses, useCategories, usePeople, useMutations } from '../../src/api/queries.jsx';
+import { useExpenses, useCategories, usePeople, useMutations } from '../../api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
 export default function SpendPage() {

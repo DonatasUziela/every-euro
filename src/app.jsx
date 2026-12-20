@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { monthKey, localDate } from './lib/utils.js';
-import { DataProvider } from './src/api/queries.jsx';
+import { DataProvider } from './api/queries.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
 import SpendPage from './pages/spend/SpendPage.jsx';
 import CategoriesPage from './pages/categories/CategoriesPage.jsx';
-import { householdFor } from './src/api/supabase.js';
+import { householdFor } from './api/supabase.js';
+import { useSupabaseClient } from './api/supabase-client/useSupabaseClient.js';
 
 function App({ onSignOut }) {
   const [route, setRoute] = useState(location.hash || '#budget');
@@ -97,47 +98,9 @@ function Login({ client }) {
 }
 
 function ConnectedApp() {
-  const [client, setClient] = useState(null);
-  const [session, setSession] = useState(undefined);
+  const { client, session, error: connectionError } = useSupabaseClient();
   const [household, setHousehold] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => {
-    let alive = true,
-      subscription;
-    async function connect() {
-      try {
-        const response = await fetch('/api/supabase-config');
-        if (!response.ok)
-          throw new Error('Supabase is not configured. Check the deployment settings.');
-        const { url, publishableKey } = await response.json();
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        });
-        if (!alive) return;
-        const supabase = window.supabase.createClient(url, publishableKey);
-        subscription = supabase.auth.onAuthStateChange((_event, next) => {
-          if (alive) setSession(next);
-        }).data.subscription;
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (alive) {
-          setClient(supabase);
-          setSession(data.session);
-        }
-      } catch (e) {
-        if (alive) setError(e.message || 'Could not connect to Supabase.');
-      }
-    }
-    connect();
-    return () => {
-      alive = false;
-      subscription?.unsubscribe();
-    };
-  }, []);
   const userId = session?.user?.id;
   useEffect(() => {
     let alive = true;
@@ -161,10 +124,10 @@ function ConnectedApp() {
     const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) setError('Could not sign out. Try again.');
   }
-  if (error)
+  if (connectionError || error)
     return (
       <main>
-        <p role="alert">{error}</p>
+        <p role="alert">{connectionError || error}</p>
         {session && <button onClick={signOut}>Sign out</button>}
       </main>
     );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useCategories, useMutations } from '../../src/api/queries.jsx';
+import { useCategories, useMutations } from '../../api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
 export default function CategoriesPage() {

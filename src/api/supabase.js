@@ -1,4 +1,4 @@
-import { cents } from '../../lib/utils.js';
+import { cents } from '../lib/utils.js';
 
 // A household must be selected explicitly before data can be combined.
 export async function householdFor(client, userId) {
@@ -16,34 +16,36 @@ export async function householdFor(client, userId) {
   return data[0].household_id;
 }
 
-async function rows(client, table, columns, household) {
-  const result = [];
-  // Supabase limits response sizes, so fetch every page.
-  for (let start = 0; ; start += 1000) {
-    const { data, error } = await client
-      .from(table)
-      .select(columns)
-      .eq('household_id', household)
-      .range(start, start + 999);
-    if (error) throw error;
-    result.push(...data);
-    if (data.length < 1000) return result;
-  }
-}
-
 export function supabaseLoaders(client, household, userId) {
   return {
-    categories: async () =>
-      new Map((await rows(client, 'categories', 'id,name', household)).map((c) => [c.id, c.name])),
-    people: async () =>
-      new Map(
-        (await rows(client, 'household_members', 'user_id', household)).map(({ user_id }) => [
+    categories: async () => {
+      const { data, error } = await client
+        .from('categories')
+        .select('id,name')
+        .eq('household_id', household);
+      if (error) throw error;
+      return new Map(data.map((c) => [c.id, c.name]));
+    },
+    people: async () => {
+      const { data, error } = await client
+        .from('household_members')
+        .select('user_id')
+        .eq('household_id', household);
+      if (error) throw error;
+      return new Map(
+        data.map(({ user_id }) => [
           user_id,
           user_id === userId ? 'You' : `Member ${user_id.slice(0, 8)}`,
         ]),
-      ),
-    expenses: async () =>
-      (await rows(client, 'transactions', 'id,date,category_id,user_id,amount', household))
+      );
+    },
+    expenses: async () => {
+      const { data, error } = await client
+        .from('transactions')
+        .select('id,date,category_id,user_id,amount')
+        .eq('household_id', household);
+      if (error) throw error;
+      return data
         .map((t) => ({
           id: t.id,
           date: t.date,
@@ -51,13 +53,26 @@ export function supabaseLoaders(client, household, userId) {
           personId: t.user_id,
           amount: cents(t.amount),
         }))
-        .sort((a, b) => b.date.localeCompare(a.date)),
+        .sort((a, b) => b.date.localeCompare(a.date));
+    },
     budgets: async () => {
-      const [budgets, envelopes, assignments] = await Promise.all([
-        rows(client, 'monthly_budgets', 'id,month,income', household),
-        rows(client, 'monthly_envelopes', 'id,budget_id,name,planned_amount', household),
-        rows(client, 'envelope_categories', 'monthly_envelope_id,category_id', household),
+      const [budgetResult, envelopeResult, assignmentResult] = await Promise.all([
+        client.from('monthly_budgets').select('id,month,income').eq('household_id', household),
+        client
+          .from('monthly_envelopes')
+          .select('id,budget_id,name,planned_amount')
+          .eq('household_id', household),
+        client
+          .from('envelope_categories')
+          .select('monthly_envelope_id,category_id')
+          .eq('household_id', household),
       ]);
+      if (budgetResult.error) throw budgetResult.error;
+      if (envelopeResult.error) throw envelopeResult.error;
+      if (assignmentResult.error) throw assignmentResult.error;
+      const budgets = budgetResult.data;
+      const envelopes = envelopeResult.data;
+      const assignments = assignmentResult.data;
       return new Map(
         budgets.map((b) => [
           b.month,

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
-import { useBudgets, useExpenses, useCategories, useMutations } from '../../src/api/queries.jsx';
+import { useBudgets, useExpenses, useCategories, useMutations } from '../../api/queries.jsx';
 import EnvelopeEditor from './EnvelopeEditor.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 

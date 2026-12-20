@@ -1,4 +1,4 @@
-import { localDate, monthKey } from '../../lib/utils.js';
+import { localDate, monthKey } from '../lib/utils.js';
 
 let id = 10;
 export const nextId = () => ++id;
