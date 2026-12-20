@@ -42,7 +42,7 @@ export function supabaseLoaders(client, household, userId) {
     expenses: async () => {
       const { data, error } = await client
         .from('transactions')
-        .select('id,date,category_id,user_id,amount')
+        .select('id,date,category_id,user_id,amount,comment')
         .eq('household_id', household);
       if (error) throw error;
       return data
@@ -52,6 +52,7 @@ export function supabaseLoaders(client, household, userId) {
           category: t.category_id,
           personId: t.user_id,
           amount: cents(t.amount),
+          comment: t.comment,
         }))
         .sort((a, b) => b.date.localeCompare(a.date));
     },
@@ -124,6 +125,7 @@ export function supabaseMutations(client, household) {
           user_id: expense.personId,
           amount: expense.amount / 100,
           date: expense.date,
+          comment: expense.comment ?? null,
         }),
       ),
     deleteExpense: (id) =>

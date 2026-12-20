@@ -24,3 +24,9 @@ Vite serves the frontend only. Sign-in requires the `/api/supabase-config` Verce
 `npm run format` - prettify 
 `npm run format:check`
 
+## Database migrations
+
+For an existing database, run `supabase/add-transaction-comment.sql` in the
+Supabase SQL Editor before deploying the expense comment feature. This preserves
+existing transactions. New databases created with `supabase/schema.sql` already
+include the column.
