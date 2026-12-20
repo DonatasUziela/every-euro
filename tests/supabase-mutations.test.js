@@ -140,3 +140,43 @@ test('writes surface errors and updates must match a visible row', async () => {
     /No matching record/,
   );
 });
+
+test('uncategorized spending and category deletion use household-scoped writes', async () => {
+  const client = fakeClient();
+  const mutations = supabaseMutations(client, 'house');
+  await mutations.createExpense({ personId: 'user', amount: 100, date: '2026-12-19' });
+  assert.equal(client.calls[1][1].category_id, null);
+  await mutations.deleteCategory('cat');
+  assert.deepEqual(client.calls.slice(2), [
+    ['from', 'categories'],
+    ['delete'],
+    ['eq', 'household_id', 'house'],
+    ['eq', 'id', 'cat'],
+    ['select', 'id'],
+  ]);
+});
+
+test('unknown category is sent as null when saving an envelope', async () => {
+  const client = fakeClient();
+  await supabaseMutations(client, 'house').saveEnvelope({ id: 'budget' }, null, {
+    name: 'Other',
+    limit: 500,
+    categoryIds: [null, 'cat'],
+  });
+  assert.deepEqual(client.calls[0][2].p_categories, [null, 'cat']);
+});
+
+test('budget loader includes unknown category assignment', async () => {
+  const rows = {
+    monthly_budgets: [{ id: 'b', month: '2026-12-01', income: 100 }],
+    monthly_envelopes: [
+      { id: 'e', budget_id: 'b', name: 'Other', planned_amount: 10, includes_unknown: true },
+    ],
+    envelope_categories: [{ monthly_envelope_id: 'e', category_id: 'cat' }],
+  };
+  const client = {
+    from: (table) => ({ select: () => ({ eq: async () => ({ data: rows[table], error: null }) }) }),
+  };
+  const budgets = await supabaseLoaders(client, 'house', 'user').budgets();
+  assert.deepEqual([...budgets.get('2026-12-01').envelopes.get('e').categoryIds], [null, 'cat']);
+});

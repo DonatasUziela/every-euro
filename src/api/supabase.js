@@ -61,7 +61,7 @@ export function supabaseLoaders(client, household, userId) {
         client.from('monthly_budgets').select('id,month,income').eq('household_id', household),
         client
           .from('monthly_envelopes')
-          .select('id,budget_id,name,planned_amount')
+          .select('id,budget_id,name,planned_amount,includes_unknown')
           .eq('household_id', household),
         client
           .from('envelope_categories')
@@ -89,11 +89,12 @@ export function supabaseLoaders(client, household, userId) {
                     id: e.id,
                     name: e.name,
                     limit: cents(e.planned_amount),
-                    categoryIds: new Set(
-                      assignments
+                    categoryIds: new Set([
+                      ...(e.includes_unknown ? [null] : []),
+                      ...assignments
                         .filter((a) => a.monthly_envelope_id === e.id)
                         .map((a) => a.category_id),
-                    ),
+                    ]),
                   },
                 ]),
             ),
@@ -117,11 +118,13 @@ export function supabaseMutations(client, household) {
   return {
     createCategory: (name) =>
       check(client.from('categories').insert({ household_id: household, name })),
+    deleteCategory: (id) =>
+      one(client.from('categories').delete().eq('household_id', household).eq('id', id)),
     createExpense: (expense) =>
       check(
         client.from('transactions').insert({
           household_id: household,
-          category_id: expense.category,
+          category_id: expense.category ?? null,
           user_id: expense.personId,
           amount: expense.amount / 100,
           date: expense.date,

@@ -8,7 +8,9 @@ export default function UnmappedSpendingWarning({
   onAddEnvelope,
   busy,
 }) {
-  const assigned = new Set([...envelopes.values()].flatMap((envelope) => [...envelope.categoryIds]));
+  const assigned = new Set(
+    [...envelopes.values()].flatMap((envelope) => [...envelope.categoryIds]),
+  );
   const unmapped = new Map();
   for (const expense of expenses) {
     if (!assigned.has(expense.category)) {
@@ -23,8 +25,8 @@ export default function UnmappedSpendingWarning({
       <p>These categories have spending this month but are not assigned to an envelope:</p>
       <ul>
         {[...unmapped].map(([category, amount]) => (
-          <li key={category}>
-            {categories.get(category) ?? 'Unknown category'}: {money(amount)}
+          <li key={category ?? 'unknown'}>
+            {categories.get(category) ?? '[Unknown]'}: {money(amount)}
           </li>
         ))}
       </ul>
