@@ -7,8 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint .",
-    "format": "oxfmt \"**/*.{js,jsx,mjs}\"",
-    "format:check": "oxfmt --check \"**/*.{js,jsx,mjs}\""
+    "format": "oxfmt \"**/*.{js,jsx,mjs,css}\"",
+    "format:check": "oxfmt --check \"**/*.{js,jsx,mjs,css}\""
   },
   "dependencies": {
     "react": "18.3.1",
