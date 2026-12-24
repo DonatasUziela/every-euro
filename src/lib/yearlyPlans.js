@@ -7,20 +7,32 @@ export function monthlyShare(target, month) {
 
 // Only earlier months contribute to opening balances. The current month is handled as usual.
 export function openingBalances(budgets, expenses, month, plans) {
-  const balances = new Map(plans.map((plan) => [plan.id, plan.initial]));
+  const totals = planTotals(budgets, expenses, plans, Number(month.slice(0, 4)), month);
+  return new Map(
+    plans.map(({ id, initial }) => {
+      const { allocated, spent } = totals.get(id);
+      return [id, initial + allocated - spent];
+    }),
+  );
+}
+
+export function planTotals(budgets, expenses, plans, year, beforeMonth) {
+  const totals = new Map(plans.map(({ id }) => [id, { allocated: 0, spent: 0, months: 0 }]));
   const links = new Map();
   for (const [date, budget] of budgets) {
-    if (date >= month || date.slice(0, 4) !== month.slice(0, 4)) continue;
+    if ((beforeMonth && date >= beforeMonth) || Number(date.slice(0, 4)) !== year) continue;
     for (const { id, yearlyPlanId, limit } of budget.envelopes.values()) {
-      if (!balances.has(yearlyPlanId)) continue;
+      const total = totals.get(yearlyPlanId);
+      if (!total) continue;
       links.set(id, yearlyPlanId);
-      balances.set(yearlyPlanId, balances.get(yearlyPlanId) + limit);
+      total.allocated += limit;
+      total.months++;
     }
   }
   for (const expense of expenses) {
     const id = links.get(expense.envelopeId);
-    if (id != null && monthKey(expense.date) < month)
-      balances.set(id, balances.get(id) - expense.amount);
+    if (id != null && (!beforeMonth || monthKey(expense.date) < beforeMonth))
+      totals.get(id).spent += expense.amount;
   }
-  return balances;
+  return totals;
 }

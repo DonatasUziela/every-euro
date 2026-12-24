@@ -72,7 +72,7 @@ export function supabaseLoaders(client, household, userId) {
       if (envelopeResult.error) throw envelopeResult.error;
       const budgets = budgetResult.data;
       const envelopes = envelopeResult.data;
-      return new Map(
+      const monthly = new Map(
         budgets.map((b) => [
           b.month,
           {
@@ -95,6 +95,7 @@ export function supabaseLoaders(client, household, userId) {
           },
         ]),
       );
+      return { monthly, yearlyPlans: plans };
     },
   };
 }
@@ -110,6 +111,19 @@ export function supabaseMutations(client, household) {
     if (!data?.length) throw new Error('No matching record was updated.');
   };
   return {
+    saveYearlyPlan: (id, year, plan) => {
+      const fields = {
+        name: plan.name,
+        target_amount: plan.target / 100,
+        initial_balance: plan.initial / 100,
+      };
+      const table = client.from('yearly_plans');
+      return id == null
+        ? check(table.insert({ ...fields, household_id: household, year }))
+        : one(table.update(fields).eq('household_id', household).eq('id', id));
+    },
+    deleteYearlyPlan: (id) =>
+      one(client.from('yearly_plans').delete().eq('household_id', household).eq('id', id)),
     createExpense: (expense) =>
       check(
         client.from('transactions').insert({

@@ -20,13 +20,37 @@ function plansFor(month) {
 for (const [month, budget] of demo.budgets) budget.yearlyPlans = plansFor(month);
 
 const loaders = Object.fromEntries(
-  ['budgets', 'expenses', 'people'].map((name) => [name, async () => demo[name]]),
+  ['expenses', 'people'].map((name) => [name, async () => demo[name]]),
 );
+loaders.budgets = async () => ({
+  monthly: demo.budgets,
+  yearlyPlans: Array.from(demoPlans, ([year, plans]) =>
+    plans.map((plan) => ({ ...plan, year: Number(year) })),
+  ).flat(),
+});
 const DataContext = createContext(null);
 const pending = { data: undefined, isLoading: true, error: null };
 
 function demoMutations() {
   return {
+    saveYearlyPlan: async (id, year, plan) => {
+      const plans = plansFor(String(year));
+      if (id == null) plans.push({ id: demo.nextId(), ...plan });
+      else
+        Object.assign(
+          plans.find((p) => p.id === id),
+          plan,
+        );
+    },
+    deleteYearlyPlan: async (id, year) => {
+      const plans = plansFor(String(year));
+      const index = plans.findIndex((p) => p.id === id);
+      if (index === -1) throw new Error('Plan not found');
+      plans.splice(index, 1);
+      for (const budget of demo.budgets.values())
+        for (const envelope of budget.envelopes.values())
+          if (envelope.yearlyPlanId === id) envelope.yearlyPlanId = null;
+    },
     createExpense: async (expense) => {
       if (expense.personId === undefined) {
         expense.personId = demo.nextId();
@@ -89,6 +113,8 @@ function demoMutations() {
   };
 }
 const resources = {
+  saveYearlyPlan: 'budgets',
+  deleteYearlyPlan: 'budgets',
   createExpense: 'expenses',
   updateExpense: 'expenses',
   deleteExpense: 'expenses',
@@ -163,6 +189,9 @@ export function useMutations() {
   if (!context) throw new Error('DataProvider is required');
   return context;
 }
-export const useBudgets = () => useQuery('budgets');
+export function useBudgets() {
+  const query = useQuery('budgets');
+  return { ...query, data: query.data?.monthly, yearlyPlans: query.data?.yearlyPlans };
+}
 export const useExpenses = () => useQuery('expenses');
 export const usePeople = () => useQuery('people');

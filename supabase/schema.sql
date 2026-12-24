@@ -141,16 +141,16 @@ create table public.yearly_plans (
   unique (household_id, year, name)
 );
 alter table public.yearly_plans enable row level security;
-grant select, insert on public.yearly_plans to authenticated;
-revoke update, delete on public.yearly_plans from authenticated;
-grant update (target_amount, initial_balance) on public.yearly_plans to authenticated;
+grant select, insert, delete on public.yearly_plans to authenticated;
+revoke update on public.yearly_plans from authenticated;
+grant update (name, target_amount, initial_balance) on public.yearly_plans to authenticated;
 create policy "Members manage household plans" on public.yearly_plans for all to authenticated
   using (household_id in (select household_id from public.household_members where user_id = (select auth.uid())))
   with check (household_id in (select household_id from public.household_members where user_id = (select auth.uid())));
 
 alter table public.monthly_envelopes
   add column yearly_plan_id uuid,
-  add foreign key (yearly_plan_id, household_id) references public.yearly_plans(id, household_id),
+  add foreign key (yearly_plan_id, household_id) references public.yearly_plans(id, household_id) on delete set null (yearly_plan_id),
   add unique (budget_id, yearly_plan_id);
 grant update (yearly_plan_id) on public.monthly_envelopes to authenticated;
 
