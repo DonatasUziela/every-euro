@@ -2,13 +2,9 @@
 -- This does not drop auth users or the persistence demo table.
 begin;
 
-drop table if exists public.envelope_categories;
 drop table if exists public.transactions;
 drop table if exists public.monthly_envelopes;
 drop table if exists public.monthly_budgets;
-drop table if exists public.envelopes;
-drop table if exists public.categories;
-drop table if exists public.people;
 -- The household read policy queries household_members. Remove that policy
 -- before dropping its referenced table when resetting an existing schema.
 do $reset$
@@ -41,57 +37,29 @@ create table public.monthly_budgets (
   unique (household_id, month),
   unique (id, household_id)
 );
-create table public.envelopes (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references public.households(id),
-  type text not null,
-  archived boolean not null default false,
-  unique (id, household_id)
-);
-create table public.categories (
-  id uuid primary key default gen_random_uuid(),
-  household_id uuid not null references public.households(id),
-  name text not null,
-  unique (id, household_id)
-);
 create table public.monthly_envelopes (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id),
   budget_id uuid not null,
-  envelope_id uuid not null,
   name text not null,
   planned_amount numeric(12,2) not null default 0 check (planned_amount >= 0),
-  includes_unknown boolean not null default false,
   foreign key (budget_id, household_id) references public.monthly_budgets(id, household_id) on delete cascade,
-  foreign key (envelope_id, household_id) references public.envelopes(id, household_id),
-  unique (budget_id, envelope_id),
-  unique (id, budget_id, household_id)
-);
-create unique index monthly_envelopes_unknown_per_budget_idx
-  on public.monthly_envelopes (budget_id) where includes_unknown;
-create table public.envelope_categories (
-  household_id uuid not null references public.households(id),
-  budget_id uuid not null,
-  monthly_envelope_id uuid not null,
-  category_id uuid not null,
-  primary key (monthly_envelope_id, category_id),
-  unique (budget_id, category_id),
-  foreign key (monthly_envelope_id, budget_id, household_id)
-    references public.monthly_envelopes(id, budget_id, household_id) on delete cascade,
-  foreign key (category_id, household_id) references public.categories(id, household_id) on delete cascade
+  unique (id, household_id)
 );
 create table public.transactions (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id),
-  category_id uuid,
+  monthly_envelope_id uuid,
   user_id uuid not null,
   amount numeric(12,2) not null check (amount > 0),
   date date not null default current_date,
   comment text,
-  foreign key (category_id, household_id) references public.categories(id, household_id) on delete set null (category_id),
+  foreign key (monthly_envelope_id, household_id)
+    references public.monthly_envelopes(id, household_id) on delete restrict,
   foreign key (household_id, user_id) references public.household_members(household_id, user_id)
 );
-create index transactions_household_date_category_idx on public.transactions (household_id, date, category_id);
+create index transactions_household_date_envelope_idx
+  on public.transactions (household_id, date, monthly_envelope_id);
 
 alter table public.households enable row level security;
 alter table public.household_members enable row level security;
@@ -125,8 +93,7 @@ revoke insert, update, delete on public.households, public.household_members fro
 do $$
 declare table_name text;
 begin
-  foreach table_name in array array['monthly_budgets', 'envelopes', 'categories',
-                                    'monthly_envelopes', 'envelope_categories', 'transactions'] loop
+  foreach table_name in array array['monthly_budgets', 'monthly_envelopes', 'transactions'] loop
     execute format('alter table public.%I enable row level security', table_name);
     execute format('grant select, insert, update, delete on public.%I to authenticated', table_name);
     execute format(
@@ -138,61 +105,49 @@ begin
   end loop;
 end $$;
 
+-- A budget and its envelopes stay in the month they were created for.
+revoke update on public.monthly_budgets, public.monthly_envelopes from authenticated;
+grant update (income) on public.monthly_budgets to authenticated;
+grant update (name, planned_amount) on public.monthly_envelopes to authenticated;
+
+create or replace function public.check_spending_month()
+returns trigger language plpgsql security invoker set search_path = '' as $fn$
+begin
+  if not exists (
+    select 1 from public.monthly_envelopes e
+    join public.monthly_budgets b on b.id = e.budget_id
+    where e.id = new.monthly_envelope_id and e.household_id = new.household_id
+      and b.month = date_trunc('month', new.date)::date
+  ) then
+    raise exception 'Choose an envelope from the spending month';
+  end if;
+  return new;
+end;
+$fn$;
+create trigger check_spending_month
+  before insert or update of date, household_id, monthly_envelope_id on public.transactions
+  for each row when (new.monthly_envelope_id is not null)
+  execute function public.check_spending_month();
+
 create or replace function public.create_month_budget(p_household uuid, p_month date, p_copy_from uuid default null)
 returns uuid language plpgsql security invoker set search_path = '' as $fn$
-declare new_id uuid; old_income numeric; e record; new_envelope uuid;
+declare new_id uuid; old_income numeric;
 begin
   if p_copy_from is not null then
     select income into strict old_income from public.monthly_budgets where id = p_copy_from and household_id = p_household for update;
   end if;
   insert into public.monthly_budgets (household_id, month, income) values (p_household, p_month, coalesce(old_income, 0)) returning id into new_id;
   if p_copy_from is not null then
-    for e in select * from public.monthly_envelopes where household_id = p_household and budget_id = p_copy_from loop
-      insert into public.monthly_envelopes (household_id, budget_id, envelope_id, name, planned_amount, includes_unknown)
-        values (p_household, new_id, e.envelope_id, e.name, e.planned_amount, e.includes_unknown) returning id into new_envelope;
-      insert into public.envelope_categories (household_id, budget_id, monthly_envelope_id, category_id)
-        select p_household, new_id, new_envelope, category_id from public.envelope_categories where household_id = p_household and monthly_envelope_id = e.id;
-    end loop;
+    insert into public.monthly_envelopes (household_id, budget_id, name, planned_amount)
+      select p_household, new_id, name, planned_amount
+      from public.monthly_envelopes
+      where household_id = p_household and budget_id = p_copy_from;
   end if;
   return new_id;
 end;
 $fn$;
 
-create or replace function public.save_month_envelope(p_household uuid, p_budget uuid, p_id uuid, p_name text, p_amount numeric, p_categories uuid[])
-returns uuid language plpgsql security invoker set search_path = '' as $fn$
-declare envelope_id uuid; monthly_id uuid;
-begin
-  -- Serialize assignment changes for the same budget.
-  perform 1 from public.monthly_budgets where id = p_budget and household_id = p_household for update;
-  if not found then raise exception 'Budget not found'; end if;
-  if nullif(btrim(p_name), '') is null or p_amount is null or p_amount < 0 or coalesce(cardinality(p_categories), 0) = 0 then
-    raise exception 'Invalid envelope';
-  end if;
-  if array_position(p_categories, null) is not null then
-    update public.monthly_envelopes set includes_unknown = false
-      where household_id = p_household and budget_id = p_budget and includes_unknown;
-  end if;
-  if p_id is null then
-    insert into public.envelopes (household_id, type) values (p_household, 'expense') returning id into envelope_id;
-    insert into public.monthly_envelopes (household_id, budget_id, envelope_id, name, planned_amount, includes_unknown)
-      values (p_household, p_budget, envelope_id, btrim(p_name), p_amount, array_position(p_categories, null) is not null) returning id into monthly_id;
-  else
-    update public.monthly_envelopes set name = btrim(p_name), planned_amount = p_amount,
-      includes_unknown = array_position(p_categories, null) is not null
-      where household_id = p_household and budget_id = p_budget and id = p_id returning id into monthly_id;
-    if not found then raise exception 'Envelope not found'; end if;
-  end if;
-  delete from public.envelope_categories where household_id = p_household and budget_id = p_budget
-    and (monthly_envelope_id = monthly_id or category_id = any(p_categories));
-  insert into public.envelope_categories (household_id, budget_id, monthly_envelope_id, category_id)
-    select p_household, p_budget, monthly_id, category_id from unnest(p_categories) as category_id
-      where category_id is not null;
-  return monthly_id;
-end;
-$fn$;
 revoke all on function public.create_month_budget(uuid, date, uuid) from public;
-revoke all on function public.save_month_envelope(uuid, uuid, uuid, text, numeric, uuid[]) from public;
 grant execute on function public.create_month_budget(uuid, date, uuid) to authenticated;
-grant execute on function public.save_month_envelope(uuid, uuid, uuid, text, numeric, uuid[]) to authenticated;
 
 commit;

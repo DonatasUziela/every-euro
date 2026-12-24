@@ -11,24 +11,13 @@ import * as demo from './demoData.js';
 import { supabaseLoaders, supabaseMutations } from './supabase.js';
 
 const loaders = Object.fromEntries(
-  ['budgets', 'expenses', 'categories', 'people'].map((name) => [name, async () => demo[name]]),
+  ['budgets', 'expenses', 'people'].map((name) => [name, async () => demo[name]]),
 );
 const DataContext = createContext(null);
 const pending = { data: undefined, isLoading: true, error: null };
 
 function demoMutations() {
   return {
-    createCategory: async (name) => demo.categories.set(demo.nextId(), name),
-    updateCategory: async (id, name) => {
-      if (!demo.categories.has(id)) throw new Error('No matching record was updated.');
-      demo.categories.set(id, name);
-    },
-    deleteCategory: async (id) => {
-      demo.categories.delete(id);
-      for (const expense of demo.expenses) if (expense.category === id) expense.category = null;
-      for (const budget of demo.budgets.values())
-        for (const envelope of budget.envelopes.values()) envelope.categoryIds.delete(id);
-    },
     createExpense: async (expense) => {
       if (expense.personId === undefined) {
         expense.personId = demo.nextId();
@@ -49,33 +38,29 @@ function demoMutations() {
     createBudget: async (month, previous) => {
       const envelopes = new Map();
       if (previous)
-        for (const [id, e] of previous.envelopes)
-          envelopes.set(id, { ...e, id: demo.nextId(), categoryIds: new Set(e.categoryIds) });
+        for (const e of previous.envelopes.values()) {
+          const id = demo.nextId();
+          envelopes.set(id, { ...e, id });
+        }
       demo.budgets.set(month, { id: demo.nextId(), income: previous?.income ?? 0, envelopes });
     },
     saveIncome: async (budget, income) => {
       budget.income = income;
     },
     saveEnvelope: async (budget, id, envelope) => {
-      for (const e of budget.envelopes.values())
-        for (const category of envelope.categoryIds) e.categoryIds.delete(category);
       const key = id ?? demo.nextId();
-      budget.envelopes.set(key, {
-        id: budget.envelopes.get(key)?.id ?? demo.nextId(),
-        ...envelope,
-        categoryIds: new Set(envelope.categoryIds),
-      });
+      budget.envelopes.set(key, { id: key, ...envelope });
     },
-    deleteEnvelope: async (budget, id) => budget.envelopes.delete(id),
+    deleteEnvelope: async (budget, id) => {
+      if (demo.expenses.some((e) => e.envelopeId === id)) throw new Error('Envelope in use');
+      budget.envelopes.delete(id);
+    },
   };
 }
 const resources = {
-  createCategory: 'categories',
-  updateCategory: 'categories',
   createExpense: 'expenses',
   updateExpense: 'expenses',
   deleteExpense: 'expenses',
-  deleteCategory: ['categories', 'expenses', 'budgets'],
   createBudget: 'budgets',
   saveIncome: 'budgets',
   saveEnvelope: 'budgets',
@@ -112,24 +97,18 @@ export function DataProvider({ children, client, household, userId }) {
   );
   async function mutate(name, ...args) {
     await mutations[name](...args);
-    const affected = [resources[name]].flat();
+    const resource = resources[name];
     // Keep the last data visible while refreshing; a failed refresh is not a failed write.
     try {
-      const results = await Promise.all(
-        affected.map(async (resource) => [resource, await source[resource]()]),
-      );
+      const data = await source[resource]();
       setQueries((current) => ({
         ...current,
-        ...Object.fromEntries(
-          results.map(([resource, data]) => [resource, { data, isLoading: false, error: null }]),
-        ),
+        [resource]: { data, isLoading: false, error: null },
       }));
     } catch (error) {
       setQueries((current) => ({
         ...current,
-        ...Object.fromEntries(
-          affected.map((resource) => [resource, { data: undefined, isLoading: false, error }]),
-        ),
+        [resource]: { data: undefined, isLoading: false, error },
       }));
     }
   }
@@ -155,5 +134,4 @@ export function useMutations() {
 }
 export const useBudgets = () => useQuery('budgets');
 export const useExpenses = () => useQuery('expenses');
-export const useCategories = () => useQuery('categories');
 export const usePeople = () => useQuery('people');

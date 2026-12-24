@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
-import { useBudgets, useExpenses, useCategories, useMutations } from '../../api/queries.jsx';
+import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
 import EnvelopeEditor from './EnvelopeEditor.jsx';
 import UnmappedSpendingWarning from './UnmappedSpendingWarning.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
@@ -20,14 +20,11 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const { mutate } = useMutations();
   const budgetQuery = useBudgets();
   const expenseQuery = useExpenses();
-  const categoryQuery = useCategories();
-  const queries = [budgetQuery, expenseQuery, categoryQuery];
+  const queries = [budgetQuery, expenseQuery];
   if (queries.some((query) => query.error)) return <p>Could not load data.</p>;
   if (queries.some((query) => query.isLoading)) return <p>Loading…</p>;
   const { data: budgets } = budgetQuery;
   const { data: expenses } = expenseQuery;
-  const { data: categories } = categoryQuery;
-  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
   const plan = budgets.get(selectedMonth);
   const monthly = expenses.filter((expense) => monthKey(expense.date) === selectedMonth);
   async function perform(name, ...args) {
@@ -80,7 +77,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
         >
           {monthLabel(selectedMonth)}
         </PageTitle>
-        <UnmappedSpendingWarning expenses={monthly} categories={categories} />
+        <UnmappedSpendingWarning expenses={monthly} />
         <section className="panel line">
           <h2>{'No budget for ' + monthLabel(selectedMonth)}</h2>
           <p>
@@ -114,9 +111,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const gap = plan.income - planned;
   const envelopes = [...plan.envelopes].map(([id, envelope]) => {
     const used = sum(
-      monthly
-        .filter((expense) => envelope.categoryIds.has(expense.category))
-        .map((expense) => expense.amount),
+      monthly.filter((expense) => expense.envelopeId === id).map((expense) => expense.amount),
     );
     return { id, envelope, used, left: envelope.limit - used };
   });
@@ -162,8 +157,6 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       </section>
       <UnmappedSpendingWarning
         expenses={monthly}
-        categories={categories}
-        envelopes={plan.envelopes}
         onAddEnvelope={() => setEditing({})}
         busy={busy}
       />
@@ -198,12 +191,6 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 </span>
                 <div>
                   <b>{e.name}</b>
-                  <small>
-                    {[[null, '[Unknown]'], ...sortedCategories]
-                      .filter(([key]) => e.categoryIds.has(key))
-                      .map(([, name]) => name)
-                      .join(' · ') || 'No categories'}
-                  </small>
                 </div>
                 <div className="usage">
                   <small>{money(e.limit) + ' planned'}</small>
@@ -260,10 +247,10 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       {error && <p role="alert">{error}</p>}
       {editing && (
         <EnvelopeEditor
+          inUse={monthly.some((e) => e.envelopeId === editing.id)}
           key={editing.id ?? 'new'}
           id={editing.id}
           plan={plan}
-          categories={categories}
           onClose={() => setEditing(null)}
           onSave={async (id, value) => {
             if (await perform('saveEnvelope', plan, id, value)) setEditing(null);

@@ -4,7 +4,7 @@ import { cents } from '../../lib/utils.js';
 export default function EnvelopeEditor({
   id,
   plan,
-  categories,
+  inUse,
   onClose,
   onSave,
   onDelete,
@@ -26,23 +26,8 @@ export default function EnvelopeEditor({
       )
     )
       return alert('That envelope already exists.');
-    const selected = data
-      .getAll('category')
-      .map((value) =>
-        value === '' ? null : [...categories.keys()].find((key) => String(key) === value),
-      );
-    if (!selected.length) return alert('Choose at least one category.');
-    onSave(id, { name, limit: cents(data.get('amount')), categoryIds: selected });
+    onSave(id, { name, limit: cents(data.get('amount')) });
   }
-  const assignedElsewhere = new Set(
-    [...plan.envelopes]
-      .filter(([key]) => key !== id)
-      .flatMap(([, envelope]) => [...envelope.categoryIds]),
-  );
-  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
-  const availableCategories = [[null, '[Unknown]'], ...sortedCategories].filter(
-    ([key]) => !assignedElsewhere.has(key),
-  );
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
@@ -70,24 +55,6 @@ export default function EnvelopeEditor({
             defaultValue={current ? current.limit / 100 : ''}
           />
         </label>
-        <fieldset>
-          <legend>Categories</legend>
-          {availableCategories.map(([key, name]) => (
-            <label key={key ?? 'unknown'}>
-              <input
-                type="checkbox"
-                name="category"
-                value={key ?? ''}
-                defaultChecked={current?.categoryIds.has(key) ?? false}
-              />{' '}
-              {name}
-            </label>
-          ))}
-        </fieldset>
-        <small>
-          Only categories not assigned to another envelope are shown. Create more on the Categories
-          page.
-        </small>
         <div className="row">
           <button type="button" onClick={onClose}>
             Cancel
@@ -96,14 +63,14 @@ export default function EnvelopeEditor({
             Save
           </button>
         </div>
-        {current && (
+        {inUse && <small>Move or unassign spending before removing this envelope.</small>}
+        {current && !inUse && (
           <button
             type="button"
             disabled={busy}
             className="danger"
             onClick={() => {
-              if (confirm('Remove this envelope and keep its categories and spending?'))
-                onDelete(id);
+              if (confirm('Remove this envelope?')) onDelete(id);
             }}
           >
             Remove envelope

@@ -1,30 +1,56 @@
 import React, { useState } from 'react';
-import { localDate, cents, money } from '../../lib/utils.js';
-import { useExpenses, useCategories, usePeople, useMutations } from '../../api/queries.jsx';
+import { localDate, monthKey, monthLabel, cents, money } from '../../lib/utils.js';
+import { useExpenses, useBudgets, usePeople, useMutations } from '../../api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
-export default function SpendPage() {
+function EnvelopeSelect({ envelopes, value }) {
+  const options = [...(envelopes?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <label>
+      Envelope (optional)
+      <select name="envelope" defaultValue={value ?? ''}>
+        <option value="">Unassigned</option>
+        {options.map((e) => (
+          <option key={e.id} value={e.id}>
+            {e.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function selectedEnvelope(envelopes, data) {
+  return [...(envelopes?.keys() ?? [])].find((id) => String(id) === data.get('envelope')) ?? null;
+}
+
+export default function SpendPage({ reviewMonth }) {
+  const [date, setDate] = useState(localDate);
   const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
-    [categoryFilter, setCategoryFilter] = useState('all'),
+    [envelopeFilter, setEnvelopeFilter] = useState(reviewMonth ? 'review' : 'all'),
     [memberFilter, setMemberFilter] = useState('all');
   const expenseQuery = useExpenses();
-  const categoryQuery = useCategories();
+  const budgetQuery = useBudgets();
   const peopleQuery = usePeople();
-  const queries = [expenseQuery, categoryQuery, peopleQuery];
+  const queries = [expenseQuery, budgetQuery, peopleQuery];
   if (queries.some((query) => query.error)) return <p>Could not load data.</p>;
   if (queries.some((query) => query.isLoading)) return <p>Loading…</p>;
   const { data: expenses } = expenseQuery;
-  const { data: categories } = categoryQuery;
+  const { data: budgets } = budgetQuery;
   const { data: people } = peopleQuery;
-  const sortedCategories = [...categories].sort(([, a], [, b]) => a.localeCompare(b));
+  const envelopesFor = (day) => budgets.get(monthKey(day))?.envelopes;
+  const month = monthKey(date || localDate());
+  const sortedBudgets = [...budgets].sort(([a], [b]) => b.localeCompare(a));
   const filteredExpenses = expenses.filter((expense) => {
     if (memberFilter !== 'all' && `member:${expense.personId}` !== memberFilter) return false;
-    if (categoryFilter === 'all') return true;
-    if (categoryFilter === 'unknown') return !categories.has(expense.category);
-    return `category:${expense.category}` === categoryFilter;
+    if (envelopeFilter === 'all') return true;
+    if (envelopeFilter === 'review')
+      return expense.envelopeId == null && monthKey(expense.date) === reviewMonth;
+    if (envelopeFilter === 'unassigned') return expense.envelopeId == null;
+    return String(expense.envelopeId) === envelopeFilter;
   });
   const total = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
   return (
@@ -40,20 +66,20 @@ export default function SpendPage() {
           const personId = isDemo
             ? [...people].find(([, name]) => name === personName)?.[0]
             : personName;
-          const category =
-            [...categories.keys()].find((id) => String(id) === data.get('category')) ?? null;
+          const day = data.get('date') || localDate();
           setBusy(true);
           setError('');
           try {
             await mutate('createExpense', {
-              date: data.get('date') || localDate(),
-              category,
+              date: day,
+              envelopeId: selectedEnvelope(envelopesFor(day), data),
               personId,
               personName,
               amount: cents(data.get('amount')),
               comment: data.get('comment').trim() || null,
             });
             form.reset();
+            setDate(localDate());
           } catch {
             setError('Could not save spending. Try again.');
           } finally {
@@ -76,19 +102,14 @@ export default function SpendPage() {
         </label>
         <label>
           Date (optional)
-          <input type="date" name="date" defaultValue={localDate()} />
+          <input
+            type="date"
+            name="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
         </label>
-        <label>
-          Category
-          <select name="category" defaultValue="">
-            <option value="">[Unknown]</option>
-            {sortedCategories.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <EnvelopeSelect key={month} envelopes={budgets.get(month)?.envelopes} />
         <label>
           Person
           {isDemo ? (
@@ -130,22 +151,32 @@ export default function SpendPage() {
       <div className="heading row">
         <h2>Recent spending</h2>
         <label>
-          Filter by category
+          Filter by envelope
           <select
-            value={categoryFilter}
+            value={envelopeFilter}
             onChange={(event) => {
-              setCategoryFilter(event.target.value);
+              setEnvelopeFilter(event.target.value);
               setEditingId(null);
               setError('');
             }}
           >
-            <option value="all">All categories</option>
-            <option value="unknown">[Unknown]</option>
-            {sortedCategories.map(([id, name]) => (
-              <option key={id} value={`category:${id}`}>
-                {name}
-              </option>
-            ))}
+            <option value="all">All envelopes</option>
+            {reviewMonth && <option value="review">Unassigned · {monthLabel(reviewMonth)}</option>}
+            <option value="unassigned">Unassigned (all months)</option>
+            {sortedBudgets.map(
+              ([key, budget]) =>
+                budget.envelopes.size > 0 && (
+                  <optgroup key={key} label={monthLabel(key)}>
+                    {[...budget.envelopes.values()]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.name} · {key.slice(0, 7)}
+                        </option>
+                      ))}
+                  </optgroup>
+                ),
+            )}
           </select>
         </label>
         <label>
@@ -182,6 +213,7 @@ export default function SpendPage() {
                     setError('');
                     try {
                       await mutate('updateExpense', e.id, {
+                        envelopeId: selectedEnvelope(envelopesFor(e.date), data),
                         amount: cents(data.get('amount')),
                         comment: data.get('comment').trim() || null,
                       });
@@ -206,6 +238,7 @@ export default function SpendPage() {
                       defaultValue={(e.amount / 100).toFixed(2)}
                     />
                   </label>
+                  <EnvelopeSelect envelopes={envelopesFor(e.date)} value={e.envelopeId} />
                   <label>
                     Comment (optional)
                     <input name="comment" type="text" defaultValue={e.comment ?? ''} />
@@ -229,7 +262,7 @@ export default function SpendPage() {
               ) : (
                 <>
                   <div style={{ flex: 1 }}>
-                    <b>{categories.get(e.category) ?? '[Unknown]'}</b>
+                    <b>{envelopesFor(e.date)?.get(e.envelopeId)?.name ?? 'Unassigned'}</b>
                     <small>
                       <time dateTime={e.date}>{e.date}</time>
                       {' · '}
@@ -280,4 +313,3 @@ export default function SpendPage() {
     </>
   );
 }
-

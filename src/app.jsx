@@ -5,7 +5,6 @@ import { DataProvider } from './api/queries.jsx';
 import Login from './Login.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
 import SpendPage from './pages/spend/SpendPage.jsx';
-import CategoriesPage from './pages/categories/CategoriesPage.jsx';
 import { householdFor } from './api/supabase.js';
 import { useSupabaseClient } from './api/supabase-client/useSupabaseClient.js';
 
@@ -19,7 +18,7 @@ function App({ onSignOut }) {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const active = ['#spend', '#categories'].includes(route) ? route : '#budget';
+  const active = route === '#spend' || route === '#spend/unassigned' ? '#spend' : '#budget';
   return (
     <>
       <header>
@@ -31,7 +30,6 @@ function App({ onSignOut }) {
             {[
               ['#budget', 'Budget'],
               ['#spend', 'Spend'],
-              ['#categories', 'Categories'],
             ].map(([href, label]) => (
               <a key={href} href={href} aria-current={active === href ? 'page' : undefined}>
                 {label}
@@ -43,9 +41,10 @@ function App({ onSignOut }) {
       </header>
       <main id="page">
         {active === '#spend' ? (
-          <SpendPage />
-        ) : active === '#categories' ? (
-          <CategoriesPage />
+          <SpendPage
+            key={route}
+            reviewMonth={route === '#spend/unassigned' ? selectedMonth : null}
+          />
         ) : (
           <BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} />
         )}

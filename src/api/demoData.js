@@ -3,18 +3,6 @@ import { localDate, monthKey } from '../lib/utils.js';
 let id = 10;
 export const nextId = () => ++id;
 const currentMonth = monthKey(localDate());
-const categories = new Map(
-  [
-    'Rent',
-    'Utilities',
-    'Groceries',
-    'Dining out',
-    'Fuel',
-    'Public transport',
-    'Entertainment',
-    'Savings',
-  ].map((name, id) => [id, name]),
-);
 const people = new Map([
   [0, 'Alex'],
   [1, 'Sam'],
@@ -26,27 +14,28 @@ const budgets = new Map([
       id: nextId(),
       income: 260000,
       envelopes: new Map([
-        [0, { id: nextId(), name: 'Housing', limit: 110000, categoryIds: new Set([0, 1]) }],
-        [1, { id: nextId(), name: 'Food', limit: 55000, categoryIds: new Set([2, 3]) }],
-        [2, { id: nextId(), name: 'Transport', limit: 25000, categoryIds: new Set([4, 5]) }],
-        [3, { id: nextId(), name: 'Leisure', limit: 20000, categoryIds: new Set([6]) }],
-        [4, { id: nextId(), name: 'Savings', limit: 50000, categoryIds: new Set([7]) }],
+        [0, { id: 0, name: 'Housing', limit: 110000 }],
+        [1, { id: 1, name: 'Food', limit: 55000 }],
+        [2, { id: 2, name: 'Transport', limit: 25000 }],
+        [3, { id: 3, name: 'Leisure', limit: 20000 }],
+        [4, { id: 4, name: 'Savings', limit: 50000 }],
       ]),
     },
   ],
 ]);
 const expenses = [
-  [3, 0, 3250],
-  [2, 1, 18640],
-  [4, 0, 7000],
-  [6, 1, 4800],
-  [0, 0, 90000],
-].map(([category, personId, amount]) => ({
+  [1, 0, 3250, 'Dining out'],
+  [1, 1, 18640, 'Groceries'],
+  [2, 0, 7000, 'Fuel'],
+  [3, 1, 4800, 'Entertainment'],
+  [0, 0, 90000, 'Rent'],
+].map(([envelopeId, personId, amount, comment]) => ({
   id: nextId(),
   date: localDate(),
-  category,
+  envelopeId,
+  comment,
   personId,
   amount,
 }));
 
-export { currentMonth, categories, people, budgets, expenses };
+export { currentMonth, people, budgets, expenses };
