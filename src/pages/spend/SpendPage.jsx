@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { localDate, monthKey, monthLabel, cents, money } from '../../lib/utils.js';
+import { localDate, monthKey, monthLabel, adjacentMonth, cents, money } from '../../lib/utils.js';
 import { useExpenses, useBudgets, usePeople, useMutations } from '../../api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 
@@ -24,13 +24,14 @@ function selectedEnvelope(envelopes, data) {
   return [...(envelopes?.keys() ?? [])].find((id) => String(id) === data.get('envelope')) ?? null;
 }
 
-export default function SpendPage({ reviewMonth }) {
-  const [date, setDate] = useState(localDate);
+export default function SpendPage({ selectedMonth, setMonth, reviewMonth }) {
+  const defaultDate = monthKey(localDate()) === selectedMonth ? localDate() : selectedMonth;
+  const [date, setDate] = useState(defaultDate);
   const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
-    [envelopeFilter, setEnvelopeFilter] = useState(reviewMonth ? 'review' : 'all'),
+    [envelopeFilter, setEnvelopeFilter] = useState(reviewMonth ? 'unassigned' : 'all'),
     [memberFilter, setMemberFilter] = useState('all');
   const expenseQuery = useExpenses();
   const budgetQuery = useBudgets();
@@ -42,20 +43,43 @@ export default function SpendPage({ reviewMonth }) {
   const { data: budgets } = budgetQuery;
   const { data: people } = peopleQuery;
   const envelopesFor = (day) => budgets.get(monthKey(day))?.envelopes;
-  const month = monthKey(date || localDate());
-  const sortedBudgets = [...budgets].sort(([a], [b]) => b.localeCompare(a));
+  const envelopes = budgets.get(selectedMonth)?.envelopes;
+  const sortedEnvelopes = [...(envelopes?.values() ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const [year, monthNumber] = selectedMonth.split('-').map(Number);
+  const lastDay = localDate(new Date(year, monthNumber, 0));
   const filteredExpenses = expenses.filter((expense) => {
+    if (monthKey(expense.date) !== selectedMonth) return false;
     if (memberFilter !== 'all' && `member:${expense.personId}` !== memberFilter) return false;
     if (envelopeFilter === 'all') return true;
-    if (envelopeFilter === 'review')
-      return expense.envelopeId == null && monthKey(expense.date) === reviewMonth;
     if (envelopeFilter === 'unassigned') return expense.envelopeId == null;
     return String(expense.envelopeId) === envelopeFilter;
   });
   const total = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
   return (
     <>
-      <PageTitle>Add spend</PageTitle>
+      <PageTitle
+        actions={
+          <div className="month-controls" aria-label="Month navigation">
+            <button
+              aria-label="Previous month"
+              onClick={() => setMonth(adjacentMonth(selectedMonth, -1))}
+            >
+              ‹
+            </button>
+            <button
+              aria-label="Next month"
+              onClick={() => setMonth(adjacentMonth(selectedMonth, 1))}
+            >
+              ›
+            </button>
+          </div>
+        }
+      >
+        Spend · {monthLabel(selectedMonth)}
+      </PageTitle>
+      <h2>Add spend</h2>
       <form
         className="panel"
         onSubmit={async (event) => {
@@ -66,7 +90,7 @@ export default function SpendPage({ reviewMonth }) {
           const personId = isDemo
             ? [...people].find(([, name]) => name === personName)?.[0]
             : personName;
-          const day = data.get('date') || localDate();
+          const day = data.get('date');
           setBusy(true);
           setError('');
           try {
@@ -79,7 +103,7 @@ export default function SpendPage({ reviewMonth }) {
               comment: data.get('comment').trim() || null,
             });
             form.reset();
-            setDate(localDate());
+            setDate(defaultDate);
           } catch {
             setError('Could not save spending. Try again.');
           } finally {
@@ -101,15 +125,18 @@ export default function SpendPage({ reviewMonth }) {
           />
         </label>
         <label>
-          Date (optional)
+          Date
           <input
             type="date"
             name="date"
+            min={selectedMonth}
+            max={lastDay}
+            required
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
         </label>
-        <EnvelopeSelect key={month} envelopes={budgets.get(month)?.envelopes} />
+        <EnvelopeSelect envelopes={envelopes} />
         <label>
           Person
           {isDemo ? (
@@ -149,7 +176,7 @@ export default function SpendPage({ reviewMonth }) {
         {error && <p role="alert">{error}</p>}
       </form>
       <div className="heading row">
-        <h2>Recent spending</h2>
+        <h2>Spending</h2>
         <label>
           Filter by envelope
           <select
@@ -161,22 +188,12 @@ export default function SpendPage({ reviewMonth }) {
             }}
           >
             <option value="all">All envelopes</option>
-            {reviewMonth && <option value="review">Unassigned · {monthLabel(reviewMonth)}</option>}
-            <option value="unassigned">Unassigned (all months)</option>
-            {sortedBudgets.map(
-              ([key, budget]) =>
-                budget.envelopes.size > 0 && (
-                  <optgroup key={key} label={monthLabel(key)}>
-                    {[...budget.envelopes.values()]
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.name} · {key.slice(0, 7)}
-                        </option>
-                      ))}
-                  </optgroup>
-                ),
-            )}
+            <option value="unassigned">Unassigned</option>
+            {sortedEnvelopes.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
           </select>
         </label>
         <label>
