@@ -7,17 +7,50 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { monthlyShare } from '../lib/yearlyPlans.js';
 import * as demo from './demoData.js';
 import { supabaseLoaders, supabaseMutations } from './supabase.js';
 
+const demoPlans = new Map();
+function plansFor(month) {
+  const year = month.slice(0, 4);
+  if (!demoPlans.has(year)) demoPlans.set(year, []);
+  return demoPlans.get(year);
+}
+for (const [month, budget] of demo.budgets) budget.yearlyPlans = plansFor(month);
+
 const loaders = Object.fromEntries(
-  ['budgets', 'expenses', 'people'].map((name) => [name, async () => demo[name]]),
+  ['expenses', 'people'].map((name) => [name, async () => demo[name]]),
 );
+loaders.budgets = async () => ({
+  monthly: demo.budgets,
+  yearlyPlans: Array.from(demoPlans, ([year, plans]) =>
+    plans.map((plan) => ({ ...plan, year: Number(year) })),
+  ).flat(),
+});
 const DataContext = createContext(null);
 const pending = { data: undefined, isLoading: true, error: null };
 
 function demoMutations() {
   return {
+    saveYearlyPlan: async (id, year, plan) => {
+      const plans = plansFor(String(year));
+      if (id == null) plans.push({ id: demo.nextId(), ...plan });
+      else
+        Object.assign(
+          plans.find((p) => p.id === id),
+          plan,
+        );
+    },
+    deleteYearlyPlan: async (id, year) => {
+      const plans = plansFor(String(year));
+      const index = plans.findIndex((p) => p.id === id);
+      if (index === -1) throw new Error('Plan not found');
+      plans.splice(index, 1);
+      for (const budget of demo.budgets.values())
+        for (const envelope of budget.envelopes.values())
+          if (envelope.yearlyPlanId === id) envelope.yearlyPlanId = null;
+    },
     createExpense: async (expense) => {
       if (expense.personId === undefined) {
         expense.personId = demo.nextId();
@@ -37,17 +70,39 @@ function demoMutations() {
     },
     createBudget: async (month, previous) => {
       const envelopes = new Map();
+      const yearlyPlans = plansFor(month);
       if (previous)
         for (const e of previous.envelopes.values()) {
           const id = demo.nextId();
-          envelopes.set(id, { ...e, id });
+          if (e.yearlyPlanId) {
+            const plan = yearlyPlans.find((p) => p.id === e.yearlyPlanId);
+            if (!plan) continue;
+            envelopes.set(id, { ...e, id, limit: monthlyShare(plan.target, month) });
+          } else envelopes.set(id, { ...e, id });
         }
-      demo.budgets.set(month, { id: demo.nextId(), income: previous?.income ?? 0, envelopes });
+      demo.budgets.set(month, {
+        id: demo.nextId(),
+        income: previous?.income ?? 0,
+        yearlyPlans,
+        envelopes,
+      });
     },
     saveIncome: async (budget, income) => {
       budget.income = income;
     },
-    saveEnvelope: async (budget, id, envelope) => {
+    saveEnvelope: async (budget, id, envelope, settings) => {
+      if (settings) {
+        const plans = budget.yearlyPlans;
+        if (envelope.yearlyPlanId)
+          Object.assign(
+            plans.find((p) => p.id === envelope.yearlyPlanId),
+            settings,
+          );
+        else {
+          envelope.yearlyPlanId = demo.nextId();
+          plans.push({ id: envelope.yearlyPlanId, name: envelope.name, ...settings });
+        }
+      }
       const key = id ?? demo.nextId();
       budget.envelopes.set(key, { id: key, ...envelope });
     },
@@ -58,6 +113,8 @@ function demoMutations() {
   };
 }
 const resources = {
+  saveYearlyPlan: 'budgets',
+  deleteYearlyPlan: 'budgets',
   createExpense: 'expenses',
   updateExpense: 'expenses',
   deleteExpense: 'expenses',
@@ -132,6 +189,9 @@ export function useMutations() {
   if (!context) throw new Error('DataProvider is required');
   return context;
 }
-export const useBudgets = () => useQuery('budgets');
+export function useBudgets() {
+  const query = useQuery('budgets');
+  return { ...query, data: query.data?.monthly, yearlyPlans: query.data?.yearlyPlans };
+}
 export const useExpenses = () => useQuery('expenses');
 export const usePeople = () => useQuery('people');

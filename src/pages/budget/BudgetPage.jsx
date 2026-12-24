@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
 import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
+import { openingBalances } from '../../lib/yearlyPlans.js';
 import EnvelopeEditor from './EnvelopeEditor.jsx';
 import UnmappedSpendingWarning from './UnmappedSpendingWarning.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
@@ -109,11 +110,13 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const planned = sum([...plan.envelopes.values()].map((e) => e.limit)),
     spent = sum(monthly.map((e) => e.amount));
   const gap = plan.income - planned;
+  const opening = openingBalances(budgets, expenses, selectedMonth, plan.yearlyPlans);
   const envelopes = [...plan.envelopes].map(([id, envelope]) => {
     const used = sum(
       monthly.filter((expense) => expense.envelopeId === id).map((expense) => expense.amount),
     );
-    return { id, envelope, used, left: envelope.limit - used };
+    const carry = opening.get(envelope.yearlyPlanId) ?? 0;
+    return { id, envelope, used, carry, left: carry + envelope.limit - used };
   });
   envelopes.sort(
     (a, b) => Number(b.left < 0) - Number(a.left < 0) || b.envelope.limit - a.envelope.limit,
@@ -145,7 +148,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       </PageTitle>
       <section className="hero">
         {[
-          ['Total remaining', money(planned - spent)],
+          ['Total remaining', money(planned - spent + sum(envelopes.map((e) => e.carry)))],
           ['Planned', money(planned)],
           ['Spent', money(spent)],
         ].map(([label, value], i) => (
@@ -168,7 +171,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       </div>
       <section className="panel">
         {plan.envelopes.size ? (
-          envelopes.map(({ id, envelope: e, used, left }, index) => {
+          envelopes.map(({ id, envelope: e, used, carry, left }, index) => {
             const [tint, color] = palette[index % palette.length];
             return (
               <div
@@ -197,11 +200,20 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                   >
                     {e.name}
                   </a>
+                  {e.yearlyPlanId && <small>Yearly · {money(carry)} opening balance</small>}
                 </div>
                 <div className="usage">
                   <small>{money(e.limit) + ' planned'}</small>
+                  {e.yearlyPlanId && <small>{money(used)} spent this month</small>}
                   <div className="track">
-                    <i style={{ width: Math.min(100, (used / (e.limit || 1)) * 100) + '%' }} />
+                    <i
+                      style={{
+                        width:
+                          left < 0
+                            ? 100
+                            : Math.min(100, (used / (carry + e.limit || 1)) * 100) + '%',
+                      }}
+                    />
                   </div>
                 </div>
                 <div className={'balance ' + (left < 0 ? 'over' : '')}>
@@ -257,9 +269,10 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
           key={editing.id ?? 'new'}
           id={editing.id}
           plan={plan}
+          month={selectedMonth}
           onClose={() => setEditing(null)}
-          onSave={async (id, value) => {
-            if (await perform('saveEnvelope', plan, id, value)) setEditing(null);
+          onSave={async (id, value, settings) => {
+            if (await perform('saveEnvelope', plan, id, value, settings)) setEditing(null);
           }}
           onDelete={async (id) => {
             if (await perform('deleteEnvelope', plan, id)) setEditing(null);

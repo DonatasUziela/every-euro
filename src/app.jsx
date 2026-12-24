@@ -4,6 +4,7 @@ import { monthKey, localDate } from './lib/utils.js';
 import { DataProvider } from './api/queries.jsx';
 import Login from './Login.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
+import YearlyPlansPage from './pages/yearly/YearlyPlansPage.jsx';
 import SpendPage from './pages/spend/SpendPage.jsx';
 import { householdFor } from './api/supabase.js';
 import { useSupabaseClient } from './api/supabase-client/useSupabaseClient.js';
@@ -28,7 +29,11 @@ function App({ onSignOut }) {
   }, []);
   const envelopeId = envelopeRoute(route)?.[2];
   const active =
-    envelopeId || route === '#spend' || route === '#spend/unassigned' ? '#spend' : '#budget';
+    route === '#yearly'
+      ? '#yearly'
+      : envelopeId || route === '#spend' || route === '#spend/unassigned'
+        ? '#spend'
+        : '#budget';
   return (
     <>
       <header>
@@ -40,6 +45,7 @@ function App({ onSignOut }) {
             {[
               ['#budget', 'Budget'],
               ['#spend', 'Spend'],
+              ['#yearly', 'Yearly plans'],
             ].map(([href, label]) => (
               <a key={href} href={href} aria-current={active === href ? 'page' : undefined}>
                 {label}
@@ -50,7 +56,9 @@ function App({ onSignOut }) {
         </div>
       </header>
       <main id="page">
-        {active === '#spend' ? (
+        {active === '#yearly' ? (
+          <YearlyPlansPage initialYear={Number(selectedMonth.slice(0, 4))} />
+        ) : active === '#spend' ? (
           <SpendPage
             key={`${route}:${selectedMonth}`}
             selectedMonth={selectedMonth}
