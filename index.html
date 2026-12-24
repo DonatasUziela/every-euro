@@ -3,66 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Every Euro — Monthly budget</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f6f7f3;color:#193e37;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{background:white;border-bottom:1px solid #dde5df}
-main,.bar{width:min(920px,92%);margin:auto}
-.bar,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.bar{padding:16px 0}
-.brand{font-size:21px;font-weight:750;letter-spacing:-.8px}
-.brand b{display:inline-block;background:#176454;color:white;padding:2px 11px;border-radius:12px;margin-right:8px}
-button,a,input,select{font:inherit;border-radius:10px}
-button,a{cursor:pointer;border:none;padding:10px 15px;font-size:14px;font-weight:600;white-space:nowrap;text-decoration:none;color:#42625b;background:transparent}
-button:hover,a:hover,a[aria-current],.soft{background:#e2eee8;color:#105947}
-.primary{background:#15634f;color:white}
-.primary:hover{background:#104437}
-h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:0}
-h2{font-size:20px;margin:0;letter-spacing:-.5px}
-.heading{margin:32px 0 18px;flex-wrap:wrap}
-.month-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.month-controls button:not(.primary):not(.soft){border:1px solid #dde5df;background:white}
-.month-controls button:not(.primary):not(.soft):hover{background:#e2eee8}
-.hero{background:#12483e;color:white;border-radius:20px;padding:26px 30px;display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;gap:20px}
-.hero strong{display:block;font-size:23px}
-.hero .big{color:#c3f6b8;font-size:clamp(34px,5vw,48px);letter-spacing:-1px}
-.hero small{color:#cae2d9}
-small{display:block;color:#60756f;font-size:14px;overflow-wrap:anywhere}
-.panel,dialog{background:white;border:1px solid #dde5df;border-radius:17px;color:inherit}
-.envelope-link{padding:0;font:inherit;font-weight:700;white-space:normal;color:inherit}
-.envelope-link::after{content:"";position:absolute;inset:0}
-.envelope-link:hover,.envelope-link:focus-visible{text-decoration:underline}
-.item button{position:relative}
-.item{position:relative;padding:18px 22px;display:grid;grid-template-columns:40px 1.3fr 1fr 145px 60px;align-items:center;gap:16px}
-.item+.item,.line+.line{border-top:1px solid #e6ebe7}
-.icon{display:grid;place-items:center;border-radius:13px;width:40px;height:40px;background:var(--tint)}
-.track{background:#edf0ee;height:7px;border-radius:9px;margin-top:8px;overflow:hidden}
-.track i{display:block;background:var(--color);height:100%;border-radius:9px}
-.balance{text-align:right;font-size:20px;font-weight:700}
-.balance small{font-weight:400}
-.over,.danger{color:#b13c26}
-.line{padding:16px 20px}
-form{display:grid;gap:16px;padding:22px}
-label,legend{font-size:14px;font-weight:600}
-input,select{width:100%;padding:11px;border:1px solid #bacbc5;background:white;color:inherit;font-size:16px;margin-top:5px}
-dialog{width:min(440px,96%);padding:0}
-dialog::backdrop{background:#0b29266b}
-footer{text-align:center;margin:32px 0;color:#60756f;font-size:13px}
-b,.item>div,.line>div{min-width:0;overflow-wrap:anywhere}
-@media(max-width:680px){
-.bar{flex-direction:column;gap:8px;padding:10px 0}
-nav{gap:2px}
-.hero{grid-template-columns:1fr 1fr;padding:20px;gap:10px}
-.hero>div:first-child{grid-column:span 2}
-.item{grid-template-columns:36px 1fr auto;gap:10px;padding:16px 12px}
-.icon{width:36px;height:36px}
-.usage{grid-area:2/2/3/3}
-.item button{grid-area:2/3;justify-self:end}
-.balance{font-size:17px}
-.heading{margin:22px 0 14px}
-button,a{padding:10px}
-}
-</style>
+<link rel="stylesheet" href="./styles.css">
 <div id="root"></div>
 <script type="module" src="./src/app.jsx"></script>
 </html>
