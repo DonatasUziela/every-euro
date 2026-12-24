@@ -18,14 +18,6 @@ export async function householdFor(client, userId) {
 
 export function supabaseLoaders(client, household, userId) {
   return {
-    categories: async () => {
-      const { data, error } = await client
-        .from('categories')
-        .select('id,name')
-        .eq('household_id', household);
-      if (error) throw error;
-      return new Map(data.map((c) => [c.id, c.name]));
-    },
     people: async () => {
       const { data, error } = await client
         .from('household_members')
@@ -42,14 +34,14 @@ export function supabaseLoaders(client, household, userId) {
     expenses: async () => {
       const { data, error } = await client
         .from('transactions')
-        .select('id,date,category_id,user_id,amount,comment')
+        .select('id,date,monthly_envelope_id,user_id,amount,comment')
         .eq('household_id', household);
       if (error) throw error;
       return data
         .map((t) => ({
           id: t.id,
           date: t.date,
-          category: t.category_id,
+          envelopeId: t.monthly_envelope_id,
           personId: t.user_id,
           amount: cents(t.amount),
           comment: t.comment,
@@ -57,23 +49,17 @@ export function supabaseLoaders(client, household, userId) {
         .sort((a, b) => b.date.localeCompare(a.date));
     },
     budgets: async () => {
-      const [budgetResult, envelopeResult, assignmentResult] = await Promise.all([
+      const [budgetResult, envelopeResult] = await Promise.all([
         client.from('monthly_budgets').select('id,month,income').eq('household_id', household),
         client
           .from('monthly_envelopes')
-          .select('id,budget_id,name,planned_amount,includes_unknown')
-          .eq('household_id', household),
-        client
-          .from('envelope_categories')
-          .select('monthly_envelope_id,category_id')
+          .select('id,budget_id,name,planned_amount')
           .eq('household_id', household),
       ]);
       if (budgetResult.error) throw budgetResult.error;
       if (envelopeResult.error) throw envelopeResult.error;
-      if (assignmentResult.error) throw assignmentResult.error;
       const budgets = budgetResult.data;
       const envelopes = envelopeResult.data;
-      const assignments = assignmentResult.data;
       return new Map(
         budgets.map((b) => [
           b.month,
@@ -89,12 +75,6 @@ export function supabaseLoaders(client, household, userId) {
                     id: e.id,
                     name: e.name,
                     limit: cents(e.planned_amount),
-                    categoryIds: new Set([
-                      ...(e.includes_unknown ? [null] : []),
-                      ...assignments
-                        .filter((a) => a.monthly_envelope_id === e.id)
-                        .map((a) => a.category_id),
-                    ]),
                   },
                 ]),
             ),
@@ -116,17 +96,11 @@ export function supabaseMutations(client, household) {
     if (!data?.length) throw new Error('No matching record was updated.');
   };
   return {
-    createCategory: (name) =>
-      check(client.from('categories').insert({ household_id: household, name })),
-    updateCategory: (id, name) =>
-      one(client.from('categories').update({ name }).eq('household_id', household).eq('id', id)),
-    deleteCategory: (id) =>
-      one(client.from('categories').delete().eq('household_id', household).eq('id', id)),
     createExpense: (expense) =>
       check(
         client.from('transactions').insert({
           household_id: household,
-          category_id: expense.category ?? null,
+          monthly_envelope_id: expense.envelopeId ?? null,
           user_id: expense.personId,
           amount: expense.amount / 100,
           date: expense.date,
@@ -137,7 +111,11 @@ export function supabaseMutations(client, household) {
       one(
         client
           .from('transactions')
-          .update({ amount: changes.amount / 100, comment: changes.comment ?? null })
+          .update({
+            monthly_envelope_id: changes.envelopeId ?? null,
+            amount: changes.amount / 100,
+            comment: changes.comment ?? null,
+          })
           .eq('household_id', household)
           .eq('id', id),
       ),
@@ -159,17 +137,19 @@ export function supabaseMutations(client, household) {
           .eq('household_id', household)
           .eq('id', budget.id),
       ),
-    saveEnvelope: (budget, id, envelope) =>
-      check(
-        client.rpc('save_month_envelope', {
-          p_household: household,
-          p_budget: budget.id,
-          p_id: id ?? null,
-          p_name: envelope.name,
-          p_amount: envelope.limit / 100,
-          p_categories: envelope.categoryIds,
-        }),
-      ),
+    saveEnvelope: (budget, id, envelope) => {
+      const fields = { name: envelope.name, planned_amount: envelope.limit / 100 };
+      const table = client.from('monthly_envelopes');
+      return id == null
+        ? check(table.insert({ household_id: household, budget_id: budget.id, ...fields }))
+        : one(
+            table
+              .update(fields)
+              .eq('household_id', household)
+              .eq('budget_id', budget.id)
+              .eq('id', id),
+          );
+    },
     deleteEnvelope: (budget, id) =>
       one(
         client
