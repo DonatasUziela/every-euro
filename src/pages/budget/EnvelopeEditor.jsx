@@ -55,8 +55,12 @@ export default function EnvelopeEditor({
     if (selection) {
       const annual = cents(data.get('target'));
       const opening = cents(data.get('initial'));
-      if (annual !== linked?.target || opening !== linked?.initial)
+      const description = data.get('description').trim() || null;
+      const changed = description !== (linked?.description ?? null);
+      if (annual !== linked?.target || opening !== linked?.initial || changed) {
         settings = { target: annual, initial: opening };
+        if (changed) settings.description = description;
+      }
     }
     onSave(
       id,
@@ -143,6 +147,10 @@ export default function EnvelopeEditor({
 function YearlyFields({ linked, onTarget }) {
   return (
     <>
+      <label>
+        Yearly plan description (optional)
+        <textarea name="description" rows={3} defaultValue={linked?.description ?? ''} />
+      </label>
       <label>
         Yearly target (€)
         <input

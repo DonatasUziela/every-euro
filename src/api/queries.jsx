@@ -87,6 +87,9 @@ function demoMutations() {
         envelopes,
       });
     },
+    saveBudgetDescription: async (budget, description) => {
+      budget.description = description;
+    },
     saveIncome: async (budget, income) => {
       budget.income = income;
     },
@@ -119,6 +122,7 @@ const resources = {
   updateExpense: 'expenses',
   deleteExpense: 'expenses',
   createBudget: 'budgets',
+  saveBudgetDescription: 'budgets',
   saveIncome: 'budgets',
   saveEnvelope: 'budgets',
   deleteEnvelope: 'budgets',

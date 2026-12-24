@@ -158,6 +158,12 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
           </div>
         ))}
       </section>
+      <BudgetDescription
+        key={selectedMonth}
+        description={plan.description}
+        busy={busy}
+        onSave={(value) => perform('saveBudgetDescription', plan, value)}
+      />
       <UnmappedSpendingWarning
         expenses={monthly}
         onAddEnvelope={() => setEditing({})}
@@ -282,5 +288,39 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
         />
       )}
     </>
+  );
+}
+
+function BudgetDescription({ description, busy, onSave }) {
+  const [editing, setEditing] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get('description').trim() || null;
+    if (await onSave(value)) setEditing(false);
+  }
+  if (editing)
+    return (
+      <form className="panel budget-description" onSubmit={save}>
+        <label>
+          Budget description (optional)
+          <textarea name="description" rows={3} defaultValue={description ?? ''} disabled={busy} />
+        </label>
+        <div className="row">
+          <button type="button" disabled={busy} onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy}>
+            Save
+          </button>
+        </div>
+      </form>
+    );
+  return (
+    <div className="budget-description">
+      {description && <p className="description">{description}</p>}
+      <button className="soft" disabled={busy} onClick={() => setEditing(true)}>
+        {description ? 'Edit budget description' : '+ Add budget description'}
+      </button>
+    </div>
   );
 }

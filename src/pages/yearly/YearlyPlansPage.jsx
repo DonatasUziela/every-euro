@@ -78,6 +78,7 @@ export default function YearlyPlansPage({ initialYear }) {
                   Edit
                 </button>
               </div>
+              {plan.description && <p className="description">{plan.description}</p>}
               <div className="plan-totals">
                 <div>
                   <small>Yearly target</small>
@@ -162,6 +163,7 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
       return setError('A plan with that name already exists.');
     submit('saveYearlyPlan', {
       name,
+      description: data.get('description').trim() || null,
       target: cents(data.get('target')),
       initial: cents(data.get('initial')),
     });
@@ -195,6 +197,10 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
             pattern=".*\S.*"
             defaultValue={plan.name ?? ''}
           />
+        </label>
+        <label>
+          Description (optional)
+          <textarea name="description" rows={3} defaultValue={plan.description ?? ''} />
         </label>
         <label>
           Yearly target (€)

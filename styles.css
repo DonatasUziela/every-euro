@@ -46,6 +46,7 @@ nav {
 button,
 a,
 input,
+textarea,
 select {
   font: inherit;
   border-radius: 10px;
@@ -216,6 +217,7 @@ legend {
   font-weight: 600;
 }
 input,
+textarea,
 select {
   width: 100%;
   padding: 11px;
@@ -224,6 +226,16 @@ select {
   color: inherit;
   font-size: 16px;
   margin-top: 5px;
+}
+textarea {
+  resize: vertical;
+}
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.budget-description {
+  margin-top: 16px;
 }
 dialog {
   width: min(440px, 96%);
