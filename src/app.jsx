@@ -8,17 +8,27 @@ import SpendPage from './pages/spend/SpendPage.jsx';
 import { householdFor } from './api/supabase.js';
 import { useSupabaseClient } from './api/supabase-client/useSupabaseClient.js';
 
+function envelopeRoute(hash) {
+  return hash.match(/^#spend\/(\d{4}-(?:0[1-9]|1[0-2])-01)\/([\w-]+)$/);
+}
+
 function App({ onSignOut }) {
   const [route, setRoute] = useState(location.hash || '#budget');
-  const [selectedMonth, setMonth] = useState(() => monthKey(localDate()));
+  const [selectedMonth, setMonth] = useState(
+    () => envelopeRoute(location.hash)?.[1] ?? monthKey(localDate()),
+  );
   useEffect(() => {
     const onHash = () => {
+      const match = envelopeRoute(location.hash);
+      if (match) setMonth(match[1]);
       setRoute(location.hash || '#budget');
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const active = route === '#spend' || route === '#spend/unassigned' ? '#spend' : '#budget';
+  const envelopeId = envelopeRoute(route)?.[2];
+  const active =
+    envelopeId || route === '#spend' || route === '#spend/unassigned' ? '#spend' : '#budget';
   return (
     <>
       <header>
@@ -44,8 +54,11 @@ function App({ onSignOut }) {
           <SpendPage
             key={`${route}:${selectedMonth}`}
             selectedMonth={selectedMonth}
-            setMonth={setMonth}
-            reviewMonth={route === '#spend/unassigned' ? selectedMonth : null}
+            setMonth={(month) => {
+              if (envelopeId) location.hash = '#spend';
+              setMonth(month);
+            }}
+            initialEnvelopeFilter={route === '#spend/unassigned' ? 'unassigned' : envelopeId}
           />
         ) : (
           <BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} />

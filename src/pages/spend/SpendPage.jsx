@@ -24,14 +24,14 @@ function selectedEnvelope(envelopes, data) {
   return [...(envelopes?.keys() ?? [])].find((id) => String(id) === data.get('envelope')) ?? null;
 }
 
-export default function SpendPage({ selectedMonth, setMonth, reviewMonth }) {
+export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilter = 'all' }) {
   const defaultDate = monthKey(localDate()) === selectedMonth ? localDate() : selectedMonth;
   const [date, setDate] = useState(defaultDate);
   const { mutate, isDemo, userId } = useMutations();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
-    [envelopeFilter, setEnvelopeFilter] = useState(reviewMonth ? 'unassigned' : 'all'),
+    [envelopeFilter, setEnvelopeFilter] = useState(initialEnvelopeFilter),
     [memberFilter, setMemberFilter] = useState('all');
   const expenseQuery = useExpenses();
   const budgetQuery = useBudgets();
