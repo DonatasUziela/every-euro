@@ -140,7 +140,7 @@ test('envelope and budget operations send household and relationship IDs', async
   });
   assert.deepEqual(client.calls, [
     ['from', 'monthly_envelopes'],
-    ['update', { name: 'Food', planned_amount: 10.5, yearly_plan_id: null }],
+    ['update', { name: 'Food', planned_amount: 10.5, yearly_plan_id: null, description: null }],
     ['eq', 'household_id', 'house'],
     ['eq', 'budget_id', 'budget'],
     ['eq', 'id', 'monthly'],
@@ -193,7 +193,14 @@ test('budget loader keys envelopes by their monthly ID', async () => {
       },
     ],
     monthly_envelopes: [
-      { id: 'e', yearly_plan_id: null, budget_id: 'b', name: 'Other', planned_amount: 10 },
+      {
+        id: 'e',
+        yearly_plan_id: 'p',
+        description: 'December\nTickets',
+        budget_id: 'b',
+        name: 'Other',
+        planned_amount: 10,
+      },
     ],
   };
   const client = {
@@ -206,7 +213,8 @@ test('budget loader keys envelopes by their monthly ID', async () => {
     id: 'e',
     name: 'Other',
     limit: 1000,
-    yearlyPlanId: null,
+    yearlyPlanId: 'p',
+    description: 'December\nTickets',
   });
 });
 
@@ -224,7 +232,7 @@ test('monthly descriptions are saved and cleared independently of income', async
   }
 });
 
-test('yearly descriptions can be created, cleared and left unchanged via envelopes', async () => {
+test('yearly descriptions can be created and cleared on the plan', async () => {
   const client = fakeClient();
   const mutations = supabaseMutations(client, 'house');
   const plan = { name: 'Trip', target: 12000, initial: 0, description: 'Train\nHotel' };
@@ -232,13 +240,20 @@ test('yearly descriptions can be created, cleared and left unchanged via envelop
   assert.equal(client.calls[1][1].description, plan.description);
   await mutations.saveYearlyPlan('p', 2026, { ...plan, description: null });
   assert.equal(client.calls[3][1].description, null);
-  const envelope = { name: 'Trip', limit: 1000, yearlyPlanId: 'p' };
-  for (const [settings, expected] of [
-    [plan, plan.description],
-    [{ ...plan, description: null }, ''],
-    [{ target: 24000, initial: 0 }, null],
-  ]) {
-    await mutations.saveEnvelope({ id: 'b' }, 'e', envelope, settings);
-    assert.equal(client.calls.at(-1)[2].p_description, expected);
+});
+
+test('linked envelope edits only write to the monthly envelope', async () => {
+  for (const description of ['Local\nnotes', null]) {
+    const client = fakeClient();
+    const envelope = { name: 'Tickets', limit: 1000, yearlyPlanId: 'p', description };
+    await supabaseMutations(client, 'house').saveEnvelope({ id: 'b' }, 'e', envelope);
+    assert.deepEqual(client.calls, [
+      ['from', 'monthly_envelopes'],
+      ['update', { name: 'Tickets', planned_amount: 10, yearly_plan_id: 'p', description }],
+      ['eq', 'household_id', 'house'],
+      ['eq', 'budget_id', 'b'],
+      ['eq', 'id', 'e'],
+      ['select', 'id'],
+    ]);
   }
 });

@@ -56,7 +56,7 @@ export function supabaseLoaders(client, household, userId) {
           .eq('household_id', household),
         client
           .from('monthly_envelopes')
-          .select('id,budget_id,name,planned_amount,yearly_plan_id')
+          .select('id,budget_id,name,description,planned_amount,yearly_plan_id')
           .eq('household_id', household),
         client
           .from('yearly_plans')
@@ -93,6 +93,7 @@ export function supabaseLoaders(client, household, userId) {
                     id: e.id,
                     name: e.name,
                     limit: cents(e.planned_amount),
+                    description: e.description,
                     yearlyPlanId: e.yearly_plan_id,
                   },
                 ]),
@@ -179,24 +180,10 @@ export function supabaseMutations(client, household) {
           .eq('household_id', household)
           .eq('id', budget.id),
       ),
-    saveEnvelope: (budget, id, envelope, settings) => {
-      if (envelope.yearlyPlanId || settings)
-        return check(
-          client.rpc('save_yearly_envelope', {
-            p_budget: budget.id,
-            p_envelope: id ?? null,
-            p_plan: envelope.yearlyPlanId,
-            p_name: envelope.name,
-            p_amount: envelope.limit / 100,
-            p_target: settings ? settings.target / 100 : null,
-            p_initial: settings ? settings.initial / 100 : null,
-            // An omitted description keeps the existing value. An empty string clears it.
-            p_description:
-              settings && 'description' in settings ? (settings.description ?? '') : null,
-          }),
-        );
+    saveEnvelope: (budget, id, envelope) => {
       const fields = {
-        yearly_plan_id: null,
+        yearly_plan_id: envelope.yearlyPlanId ?? null,
+        description: envelope.description ?? null,
         name: envelope.name,
         planned_amount: envelope.limit / 100,
       };

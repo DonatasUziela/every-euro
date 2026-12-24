@@ -206,7 +206,15 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                   >
                     {e.name}
                   </a>
-                  {e.yearlyPlanId && <small>Yearly · {money(carry)} opening balance</small>}
+                  {e.description && <small className="description">{e.description}</small>}
+                  {e.yearlyPlanId && (
+                    <small>
+                      <a className="yearly-link" href={`#yearly/${selectedMonth.slice(0, 4)}`}>
+                        Yearly plan
+                      </a>{' '}
+                      · {money(carry)} opening balance
+                    </small>
+                  )}
                 </div>
                 <div className="usage">
                   <small>{money(e.limit) + ' planned'}</small>
@@ -277,8 +285,8 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
           plan={plan}
           month={selectedMonth}
           onClose={() => setEditing(null)}
-          onSave={async (id, value, settings) => {
-            if (await perform('saveEnvelope', plan, id, value, settings)) setEditing(null);
+          onSave={async (id, value) => {
+            if (await perform('saveEnvelope', plan, id, value)) setEditing(null);
           }}
           onDelete={async (id) => {
             if (await perform('deleteEnvelope', plan, id)) setEditing(null);

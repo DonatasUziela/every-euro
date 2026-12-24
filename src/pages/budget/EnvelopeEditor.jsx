@@ -19,8 +19,7 @@ export default function EnvelopeEditor({
   const [selection, setSelection] = useState(String(current?.yearlyPlanId ?? ''));
   const [title, setTitle] = useState(current?.name ?? '');
   const [amount, setAmount] = useState(current ? current.limit / 100 : '');
-  const [target, setTarget] = useState('');
-  const [override, setOverride] = useState(true);
+  const year = month.slice(0, 4);
   const options = plan.yearlyPlans.filter(
     (p) => ![...plan.envelopes.values()].some((e) => e.id !== id && e.yearlyPlanId === p.id),
   );
@@ -28,10 +27,10 @@ export default function EnvelopeEditor({
   function choose(value) {
     const next = options.find((p) => String(p.id) === value);
     setSelection(value);
-    setTitle(next?.name ?? current?.name ?? title);
-    setTarget('');
-    setOverride(!value || (next?.id === current?.yearlyPlanId && Boolean(next)));
-    setAmount(current ? current.limit / 100 : '');
+    if (!current && next) {
+      setTitle(next.name);
+      setAmount(monthlyShare(next.target, month) / 100);
+    }
   }
   useEffect(() => {
     dialog.current.showModal();
@@ -46,34 +45,19 @@ export default function EnvelopeEditor({
       )
     )
       return alert('That envelope already exists.');
-    if (
-      selection === 'new' &&
-      plan.yearlyPlans.some((p) => p.name.toLowerCase() === name.toLowerCase())
-    )
-      return alert('That yearly plan already exists. Select it from the list.');
-    let settings;
-    if (selection) {
-      const annual = cents(data.get('target'));
-      const opening = cents(data.get('initial'));
-      const description = data.get('description').trim() || null;
-      const changed = description !== (linked?.description ?? null);
-      if (annual !== linked?.target || opening !== linked?.initial || changed) {
-        settings = { target: annual, initial: opening };
-        if (changed) settings.description = description;
-      }
-    }
-    onSave(
-      id,
-      { name, limit: cents(data.get('amount')), yearlyPlanId: linked?.id ?? null },
-      settings,
-    );
+    onSave(id, {
+      name,
+      description: data.get('description').trim() || null,
+      limit: cents(data.get('amount')),
+      yearlyPlanId: linked?.id ?? null,
+    });
   }
   return (
     <dialog id="editor" ref={dialog} onCancel={onClose}>
       <form onSubmit={save}>
         <h2>{current ? 'Edit envelope' : 'Add envelope'}</h2>
         <label>
-          Yearly plan ({month.slice(0, 4)})
+          Yearly plan ({year})
           <select value={selection} onChange={(event) => choose(event.target.value)}>
             <option value="">None · monthly only</option>
             {options.map((p) => (
@@ -81,11 +65,16 @@ export default function EnvelopeEditor({
                 {p.name}
               </option>
             ))}
-            <option value="new">+ New yearly plan</option>
           </select>
         </label>
+        <div>
+          <a className="yearly-link" href={`#yearly/${year}`}>
+            Manage yearly plans · {year}
+          </a>
+          {linked?.description && <small className="description">{linked.description}</small>}
+        </div>
         <label>
-          {selection === 'new' ? 'Envelope and plan name' : 'Envelope name'}
+          Envelope name
           <input
             name="title"
             required
@@ -95,7 +84,10 @@ export default function EnvelopeEditor({
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        {selection && <YearlyFields key={selection} linked={linked} onTarget={setTarget} />}
+        <label>
+          Envelope description (optional)
+          <textarea name="description" rows={3} defaultValue={current?.description ?? ''} />
+        </label>
         <label>
           Planned this month (€)
           <input
@@ -106,15 +98,8 @@ export default function EnvelopeEditor({
             max={999999999}
             step=".01"
             required
-            value={
-              override
-                ? amount
-                : monthlyShare(target !== '' ? cents(target) : (linked?.target ?? 0), month) / 100
-            }
-            onChange={(event) => {
-              setOverride(true);
-              setAmount(event.target.value);
-            }}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
           />
         </label>
         <div className="row">
@@ -141,45 +126,5 @@ export default function EnvelopeEditor({
         {error && <p role="alert">{error}</p>}
       </form>
     </dialog>
-  );
-}
-
-function YearlyFields({ linked, onTarget }) {
-  return (
-    <>
-      <label>
-        Yearly plan description (optional)
-        <textarea name="description" rows={3} defaultValue={linked?.description ?? ''} />
-      </label>
-      <label>
-        Yearly target (€)
-        <input
-          name="target"
-          type="number"
-          min="0"
-          max="999999999"
-          step=".01"
-          required
-          defaultValue={linked ? linked.target / 100 : ''}
-          onChange={(event) => onTarget(event.target.value)}
-        />
-      </label>
-      <label>
-        Initial savings (€)
-        <input
-          name="initial"
-          type="number"
-          min="0"
-          max="999999999"
-          step=".01"
-          required
-          defaultValue={(linked?.initial ?? 0) / 100}
-        />
-      </label>
-      <small>
-        New months default to 1/12 of the target. Initial savings apply once across the year.
-        Existing monthly allocations stay unchanged.
-      </small>
-    </>
   );
 }

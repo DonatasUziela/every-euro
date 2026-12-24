@@ -5,8 +5,10 @@ import { cents, money } from '../../lib/utils.js';
 import { planTotals } from '../../lib/yearlyPlans.js';
 import './yearly.css';
 
-export default function YearlyPlansPage({ initialYear }) {
-  const [year, setYear] = useState(initialYear);
+export default function YearlyPlansPage({ year }) {
+  function setYear(value) {
+    location.hash = '#yearly/' + String(value).padStart(4, '0');
+  }
   const [editing, setEditing] = useState(null);
   const budgets = useBudgets();
   const expenses = useExpenses();

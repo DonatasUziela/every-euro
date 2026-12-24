@@ -155,6 +155,12 @@ dialog {
 .envelope-link:focus-visible {
   text-decoration: underline;
 }
+.yearly-link {
+  position: relative;
+  padding: 0;
+  color: #23664f;
+  text-decoration: underline;
+}
 .item button {
   position: relative;
 }
