@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
 
 export function useSupabaseClient() {
   const [client, setClient] = useState(null);
@@ -13,15 +14,8 @@ export function useSupabaseClient() {
         if (!response.ok)
           throw new Error('Supabase is not configured. Check the deployment settings.');
         const { url, publishableKey } = await response.json();
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        });
         if (!alive) return;
-        const supabase = window.supabase.createClient(url, publishableKey);
+        const supabase = createClient(url, publishableKey);
         subscription = supabase.auth.onAuthStateChange((_event, next) => {
           if (alive) setSession(next);
         }).data.subscription;
