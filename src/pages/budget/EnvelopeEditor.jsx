@@ -16,6 +16,7 @@ export default function EnvelopeEditor({
 }) {
   const dialog = useRef(null),
     current = plan.envelopes.get(id);
+  const [type, setType] = useState(current?.yearlyPlanId ? 'yearly' : 'monthly');
   const [selection, setSelection] = useState(String(current?.yearlyPlanId ?? ''));
   const [title, setTitle] = useState(current?.name ?? '');
   const [amount, setAmount] = useState(current ? current.limit / 100 : '');
@@ -23,7 +24,7 @@ export default function EnvelopeEditor({
   const options = plan.yearlyPlans.filter(
     (p) => ![...plan.envelopes.values()].some((e) => e.id !== id && e.yearlyPlanId === p.id),
   );
-  const linked = options.find((p) => String(p.id) === selection);
+  const linked = type === 'yearly' ? options.find((p) => String(p.id) === selection) : null;
   function choose(value) {
     const next = options.find((p) => String(p.id) === value);
     setSelection(value);
@@ -57,22 +58,39 @@ export default function EnvelopeEditor({
       <form onSubmit={save}>
         <h2>{current ? 'Edit envelope' : 'Add envelope'}</h2>
         <label>
-          Yearly plan ({year})
-          <select value={selection} onChange={(event) => choose(event.target.value)}>
-            <option value="">None · monthly only</option>
-            {options.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+          Envelope type
+          <select
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value);
+              setSelection('');
+            }}
+          >
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
           </select>
         </label>
-        <div>
-          <a className="yearly-link" href={`#yearly/${year}`}>
-            Manage yearly plans · {year}
-          </a>
-          {linked?.description && <small className="description">{linked.description}</small>}
-        </div>
+        {type === 'yearly' && (
+          <>
+            <label>
+              Yearly plan ({year})
+              <select value={selection} onChange={(event) => choose(event.target.value)} required>
+                <option value="">Select a yearly plan</option>
+                {options.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div>
+              <a className="yearly-link" href={`#yearly/${year}`}>
+                Manage yearly plans · {year}
+              </a>
+              {linked?.description && <small className="description">{linked.description}</small>}
+            </div>
+          </>
+        )}
         <label>
           Envelope name
           <input
