@@ -29,7 +29,11 @@ h2{font-size:20px;margin:0;letter-spacing:-.5px}
 .hero small{color:#cae2d9}
 small{display:block;color:#60756f;font-size:14px;overflow-wrap:anywhere}
 .panel,dialog{background:white;border:1px solid #dde5df;border-radius:17px;color:inherit}
-.item{padding:18px 22px;display:grid;grid-template-columns:40px 1.3fr 1fr 145px 60px;align-items:center;gap:16px}
+.envelope-link{padding:0;font:inherit;font-weight:700;white-space:normal;color:inherit}
+.envelope-link::after{content:"";position:absolute;inset:0}
+.envelope-link:hover,.envelope-link:focus-visible{text-decoration:underline}
+.item button{position:relative}
+.item{position:relative;padding:18px 22px;display:grid;grid-template-columns:40px 1.3fr 1fr 145px 60px;align-items:center;gap:16px}
 .item+.item,.line+.line{border-top:1px solid #e6ebe7}
 .icon{display:grid;place-items:center;border-radius:13px;width:40px;height:40px;background:var(--tint)}
 .track{background:#edf0ee;height:7px;border-radius:9px;margin-top:8px;overflow:hidden}
@@ -62,4 +66,3 @@ button,a{padding:10px}
 <div id="root"></div>
 <script type="module" src="./src/app.jsx"></script>
 </html>
-

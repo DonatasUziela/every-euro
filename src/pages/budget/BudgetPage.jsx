@@ -190,7 +190,13 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                   </svg>
                 </span>
                 <div>
-                  <b>{e.name}</b>
+                  <a
+                    className="envelope-link"
+                    href={`#spend/${selectedMonth}/${id}`}
+                    aria-label={`View spending for ${e.name}`}
+                  >
+                    {e.name}
+                  </a>
                 </div>
                 <div className="usage">
                   <small>{money(e.limit) + ' planned'}</small>
