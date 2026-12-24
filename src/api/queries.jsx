@@ -7,8 +7,17 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { monthlyShare } from '../lib/yearlyPlans.js';
 import * as demo from './demoData.js';
 import { supabaseLoaders, supabaseMutations } from './supabase.js';
+
+const demoPlans = new Map();
+function plansFor(month) {
+  const year = month.slice(0, 4);
+  if (!demoPlans.has(year)) demoPlans.set(year, []);
+  return demoPlans.get(year);
+}
+for (const [month, budget] of demo.budgets) budget.yearlyPlans = plansFor(month);
 
 const loaders = Object.fromEntries(
   ['budgets', 'expenses', 'people'].map((name) => [name, async () => demo[name]]),
@@ -37,17 +46,39 @@ function demoMutations() {
     },
     createBudget: async (month, previous) => {
       const envelopes = new Map();
+      const yearlyPlans = plansFor(month);
       if (previous)
         for (const e of previous.envelopes.values()) {
           const id = demo.nextId();
-          envelopes.set(id, { ...e, id });
+          if (e.yearlyPlanId) {
+            const plan = yearlyPlans.find((p) => p.id === e.yearlyPlanId);
+            if (!plan) continue;
+            envelopes.set(id, { ...e, id, limit: monthlyShare(plan.target, month) });
+          } else envelopes.set(id, { ...e, id });
         }
-      demo.budgets.set(month, { id: demo.nextId(), income: previous?.income ?? 0, envelopes });
+      demo.budgets.set(month, {
+        id: demo.nextId(),
+        income: previous?.income ?? 0,
+        yearlyPlans,
+        envelopes,
+      });
     },
     saveIncome: async (budget, income) => {
       budget.income = income;
     },
-    saveEnvelope: async (budget, id, envelope) => {
+    saveEnvelope: async (budget, id, envelope, settings) => {
+      if (settings) {
+        const plans = budget.yearlyPlans;
+        if (envelope.yearlyPlanId)
+          Object.assign(
+            plans.find((p) => p.id === envelope.yearlyPlanId),
+            settings,
+          );
+        else {
+          envelope.yearlyPlanId = demo.nextId();
+          plans.push({ id: envelope.yearlyPlanId, name: envelope.name, ...settings });
+        }
+      }
       const key = id ?? demo.nextId();
       budget.envelopes.set(key, { id: key, ...envelope });
     },
