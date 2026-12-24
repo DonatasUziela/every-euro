@@ -42,7 +42,9 @@ function App({ onSignOut }) {
       <main id="page">
         {active === '#spend' ? (
           <SpendPage
-            key={route}
+            key={`${route}:${selectedMonth}`}
+            selectedMonth={selectedMonth}
+            setMonth={setMonth}
             reviewMonth={route === '#spend/unassigned' ? selectedMonth : null}
           />
         ) : (
