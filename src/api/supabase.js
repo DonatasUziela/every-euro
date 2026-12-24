@@ -50,14 +50,17 @@ export function supabaseLoaders(client, household, userId) {
     },
     budgets: async () => {
       const [budgetResult, envelopeResult, planResult] = await Promise.all([
-        client.from('monthly_budgets').select('id,month,income').eq('household_id', household),
+        client
+          .from('monthly_budgets')
+          .select('id,month,income,description')
+          .eq('household_id', household),
         client
           .from('monthly_envelopes')
-          .select('id,budget_id,name,planned_amount,yearly_plan_id')
+          .select('id,budget_id,name,description,planned_amount,yearly_plan_id')
           .eq('household_id', household),
         client
           .from('yearly_plans')
-          .select('id,year,name,target_amount,initial_balance')
+          .select('id,year,name,description,target_amount,initial_balance')
           .eq('household_id', household),
       ]);
       if (planResult.error) throw planResult.error;
@@ -65,6 +68,7 @@ export function supabaseLoaders(client, household, userId) {
         id: p.id,
         year: p.year,
         name: p.name,
+        description: p.description,
         target: cents(p.target_amount),
         initial: cents(p.initial_balance),
       }));
@@ -78,6 +82,7 @@ export function supabaseLoaders(client, household, userId) {
           {
             id: b.id,
             income: cents(b.income),
+            description: b.description,
             yearlyPlans: plans.filter((p) => p.year === Number(b.month.slice(0, 4))),
             envelopes: new Map(
               envelopes
@@ -88,6 +93,7 @@ export function supabaseLoaders(client, household, userId) {
                     id: e.id,
                     name: e.name,
                     limit: cents(e.planned_amount),
+                    description: e.description,
                     yearlyPlanId: e.yearly_plan_id,
                   },
                 ]),
@@ -114,6 +120,7 @@ export function supabaseMutations(client, household) {
     saveYearlyPlan: (id, year, plan) => {
       const fields = {
         name: plan.name,
+        description: plan.description ?? null,
         target_amount: plan.target / 100,
         initial_balance: plan.initial / 100,
       };
@@ -157,6 +164,14 @@ export function supabaseMutations(client, household) {
           p_copy_from: previous?.id ?? null,
         }),
       ),
+    saveBudgetDescription: (budget, description) =>
+      one(
+        client
+          .from('monthly_budgets')
+          .update({ description })
+          .eq('household_id', household)
+          .eq('id', budget.id),
+      ),
     saveIncome: (budget, income) =>
       one(
         client
@@ -165,21 +180,10 @@ export function supabaseMutations(client, household) {
           .eq('household_id', household)
           .eq('id', budget.id),
       ),
-    saveEnvelope: (budget, id, envelope, settings) => {
-      if (envelope.yearlyPlanId || settings)
-        return check(
-          client.rpc('save_yearly_envelope', {
-            p_budget: budget.id,
-            p_envelope: id ?? null,
-            p_plan: envelope.yearlyPlanId,
-            p_name: envelope.name,
-            p_amount: envelope.limit / 100,
-            p_target: settings ? settings.target / 100 : null,
-            p_initial: settings ? settings.initial / 100 : null,
-          }),
-        );
+    saveEnvelope: (budget, id, envelope) => {
       const fields = {
-        yearly_plan_id: null,
+        yearly_plan_id: envelope.yearlyPlanId ?? null,
+        description: envelope.description ?? null,
         name: envelope.name,
         planned_amount: envelope.limit / 100,
       };

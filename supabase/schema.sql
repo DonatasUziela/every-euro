@@ -34,6 +34,7 @@ create table public.monthly_budgets (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id),
   month date not null check (extract(day from month) = 1),
+  description text,
   income numeric(12,2) not null default 0 check (income >= 0),
   unique (household_id, month),
   unique (id, household_id)
@@ -43,6 +44,7 @@ create table public.monthly_envelopes (
   household_id uuid not null references public.households(id),
   budget_id uuid not null,
   name text not null,
+  description text,
   planned_amount numeric(12,2) not null default 0 check (planned_amount >= 0),
   foreign key (budget_id, household_id) references public.monthly_budgets(id, household_id) on delete cascade,
   unique (id, household_id)
@@ -108,8 +110,8 @@ end $$;
 
 -- A budget and its envelopes stay in the month they were created for.
 revoke update on public.monthly_budgets, public.monthly_envelopes from authenticated;
-grant update (income) on public.monthly_budgets to authenticated;
-grant update (name, planned_amount) on public.monthly_envelopes to authenticated;
+grant update (income, description) on public.monthly_budgets to authenticated;
+grant update (name, description, planned_amount) on public.monthly_envelopes to authenticated;
 
 create or replace function public.check_spending_month()
 returns trigger language plpgsql security invoker set search_path = '' as $fn$
@@ -135,6 +137,7 @@ create table public.yearly_plans (
   household_id uuid not null references public.households(id),
   year integer not null check (year between 1 and 9999),
   name text not null check (btrim(name) <> ''),
+  description text,
   target_amount numeric(12,2) not null check (target_amount >= 0),
   initial_balance numeric(12,2) not null default 0 check (initial_balance >= 0),
   unique (id, household_id),
@@ -143,7 +146,7 @@ create table public.yearly_plans (
 alter table public.yearly_plans enable row level security;
 grant select, insert, delete on public.yearly_plans to authenticated;
 revoke update on public.yearly_plans from authenticated;
-grant update (name, target_amount, initial_balance) on public.yearly_plans to authenticated;
+grant update (name, description, target_amount, initial_balance) on public.yearly_plans to authenticated;
 create policy "Members manage household plans" on public.yearly_plans for all to authenticated
   using (household_id in (select household_id from public.household_members where user_id = (select auth.uid())))
   with check (household_id in (select household_id from public.household_members where user_id = (select auth.uid())));
@@ -199,36 +202,8 @@ $fn$;
 revoke all on function public.create_month_budget(uuid, date, uuid) from public;
 grant execute on function public.create_month_budget(uuid, date, uuid) to authenticated;
 
--- Save the annual settings and monthly allocation atomically.
-create or replace function public.save_yearly_envelope(
-  p_budget uuid, p_envelope uuid, p_plan uuid, p_name text,
-  p_amount numeric, p_target numeric, p_initial numeric
-) returns void language plpgsql security invoker set search_path = '' as $fn$
-declare
-  household uuid;
-  plan_year integer;
-begin
-  select household_id, extract(year from month) into strict household, plan_year
-    from public.monthly_budgets where id = p_budget;
-  if p_plan is null then
-    insert into public.yearly_plans (household_id, year, name, target_amount, initial_balance)
-      values (household, plan_year, p_name, p_target, p_initial) returning id into p_plan;
-  elsif p_target is not null then
-    update public.yearly_plans set target_amount = p_target, initial_balance = p_initial
-      where id = p_plan and household_id = household and year = plan_year;
-    if not found then raise exception 'Plan not found'; end if;
-  end if;
-  if p_envelope is null then
-    insert into public.monthly_envelopes (household_id, budget_id, name, planned_amount, yearly_plan_id)
-      values (household, p_budget, p_name, p_amount, p_plan);
-  else
-    update public.monthly_envelopes set name = p_name, planned_amount = p_amount, yearly_plan_id = p_plan
-      where id = p_envelope and budget_id = p_budget;
-    if not found then raise exception 'Envelope not found'; end if;
-  end if;
-end;
-$fn$;
-revoke all on function public.save_yearly_envelope(uuid, uuid, uuid, text, numeric, numeric, numeric) from public;
-grant execute on function public.save_yearly_envelope(uuid, uuid, uuid, text, numeric, numeric, numeric) to authenticated;
+-- Linked envelopes now use the same direct writes as monthly-only envelopes.
+drop function if exists public.save_yearly_envelope(uuid, uuid, uuid, text, numeric, numeric, numeric);
+drop function if exists public.save_yearly_envelope(uuid, uuid, uuid, text, numeric, numeric, numeric, text);
 
 commit;

@@ -77,8 +77,13 @@ function demoMutations() {
           if (e.yearlyPlanId) {
             const plan = yearlyPlans.find((p) => p.id === e.yearlyPlanId);
             if (!plan) continue;
-            envelopes.set(id, { ...e, id, limit: monthlyShare(plan.target, month) });
-          } else envelopes.set(id, { ...e, id });
+            envelopes.set(id, {
+              ...e,
+              id,
+              description: null,
+              limit: monthlyShare(plan.target, month),
+            });
+          } else envelopes.set(id, { ...e, id, description: null });
         }
       demo.budgets.set(month, {
         id: demo.nextId(),
@@ -87,22 +92,13 @@ function demoMutations() {
         envelopes,
       });
     },
+    saveBudgetDescription: async (budget, description) => {
+      budget.description = description;
+    },
     saveIncome: async (budget, income) => {
       budget.income = income;
     },
-    saveEnvelope: async (budget, id, envelope, settings) => {
-      if (settings) {
-        const plans = budget.yearlyPlans;
-        if (envelope.yearlyPlanId)
-          Object.assign(
-            plans.find((p) => p.id === envelope.yearlyPlanId),
-            settings,
-          );
-        else {
-          envelope.yearlyPlanId = demo.nextId();
-          plans.push({ id: envelope.yearlyPlanId, name: envelope.name, ...settings });
-        }
-      }
+    saveEnvelope: async (budget, id, envelope) => {
       const key = id ?? demo.nextId();
       budget.envelopes.set(key, { id: key, ...envelope });
     },
@@ -119,6 +115,7 @@ const resources = {
   updateExpense: 'expenses',
   deleteExpense: 'expenses',
   createBudget: 'budgets',
+  saveBudgetDescription: 'budgets',
   saveIncome: 'budgets',
   saveEnvelope: 'budgets',
   deleteEnvelope: 'budgets',

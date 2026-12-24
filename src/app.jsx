@@ -28,12 +28,12 @@ function App({ onSignOut }) {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const envelopeId = envelopeRoute(route)?.[2];
-  const active =
-    route === '#yearly'
-      ? '#yearly'
-      : envelopeId || route === '#spend' || route === '#spend/unassigned'
-        ? '#spend'
-        : '#budget';
+  const yearlyRoute = route.match(/^#yearly(?:\/(\d{4}))?$/);
+  const active = yearlyRoute
+    ? '#yearly'
+    : envelopeId || route === '#spend' || route === '#spend/unassigned'
+      ? '#spend'
+      : '#budget';
   return (
     <>
       <header>
@@ -57,7 +57,10 @@ function App({ onSignOut }) {
       </header>
       <main id="page">
         {active === '#yearly' ? (
-          <YearlyPlansPage initialYear={Number(selectedMonth.slice(0, 4))} />
+          <YearlyPlansPage
+            key={route}
+            year={Number(yearlyRoute[1]) || Number(selectedMonth.slice(0, 4))}
+          />
         ) : active === '#spend' ? (
           <SpendPage
             key={`${route}:${selectedMonth}`}

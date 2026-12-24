@@ -5,8 +5,10 @@ import { cents, money } from '../../lib/utils.js';
 import { planTotals } from '../../lib/yearlyPlans.js';
 import './yearly.css';
 
-export default function YearlyPlansPage({ initialYear }) {
-  const [year, setYear] = useState(initialYear);
+export default function YearlyPlansPage({ year }) {
+  function setYear(value) {
+    location.hash = '#yearly/' + String(value).padStart(4, '0');
+  }
   const [editing, setEditing] = useState(null);
   const budgets = useBudgets();
   const expenses = useExpenses();
@@ -78,6 +80,7 @@ export default function YearlyPlansPage({ initialYear }) {
                   Edit
                 </button>
               </div>
+              {plan.description && <p className="description">{plan.description}</p>}
               <div className="plan-totals">
                 <div>
                   <small>Yearly target</small>
@@ -162,6 +165,7 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
       return setError('A plan with that name already exists.');
     submit('saveYearlyPlan', {
       name,
+      description: data.get('description').trim() || null,
       target: cents(data.get('target')),
       initial: cents(data.get('initial')),
     });
@@ -195,6 +199,10 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
             pattern=".*\S.*"
             defaultValue={plan.name ?? ''}
           />
+        </label>
+        <label>
+          Description (optional)
+          <textarea name="description" rows={3} defaultValue={plan.description ?? ''} />
         </label>
         <label>
           Yearly target (€)
