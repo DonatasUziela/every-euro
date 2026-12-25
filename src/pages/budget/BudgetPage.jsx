@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AddSpendButton from '../../features/addSpend/AddSpendButton.jsx';
 import { routes } from '../../features/routing.ts';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
 import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
@@ -71,9 +72,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
               >
                 ›
               </button>
-              <a className="primary" href={routes.spend}>
-                + Add spend
-              </a>
+              <AddSpendButton selectedMonth={selectedMonth} />
             </div>
           }
         >
@@ -139,9 +138,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
             >
               ›
             </button>
-            <a className="primary" href={routes.spend}>
-              + Add spend
-            </a>
+            <AddSpendButton selectedMonth={selectedMonth} />
           </div>
         }
       >
