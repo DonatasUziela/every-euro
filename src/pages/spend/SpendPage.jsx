@@ -51,7 +51,7 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
             >
               ›
             </button>
-            <AddSpendButton selectedMonth={selectedMonth} prominent />
+            <AddSpendButton selectedMonth={selectedMonth} />
           </div>
         }
       >

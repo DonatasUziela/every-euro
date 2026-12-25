@@ -74,10 +74,6 @@ a[aria-current],
   background: #15634f;
   color: white;
 }
-.add-spend {
-  font-size: 16px;
-  padding: 13px 24px;
-}
 .primary:hover {
   background: #104437;
 }

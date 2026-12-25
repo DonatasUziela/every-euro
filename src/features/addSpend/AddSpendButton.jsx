@@ -3,13 +3,13 @@ import { useBudgets, useMutations, usePeople } from '../../api/queries.jsx';
 import { cents, localDate, monthKey } from '../../lib/utils.js';
 import EnvelopeSelect, { selectedEnvelope } from './EnvelopeSelect.jsx';
 
-export default function AddSpendButton({ selectedMonth, prominent = false }) {
+export default function AddSpendButton({ selectedMonth }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        className={prominent ? 'primary add-spend' : 'primary'}
+        className="primary"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
