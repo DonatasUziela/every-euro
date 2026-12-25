@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { routes } from '../../features/routing.ts';
 import { cents } from '../../lib/utils.js';
 
 import { monthlyShare } from '../../lib/yearlyPlans.js';
@@ -84,7 +85,7 @@ export default function EnvelopeEditor({
               </select>
             </label>
             <div>
-              <a className="yearly-link" href={`#yearly/${year}`}>
+              <a className="yearly-link" href={routes.year(year)}>
                 Manage yearly plans · {year}
               </a>
               {linked?.description && <small className="description">{linked.description}</small>}

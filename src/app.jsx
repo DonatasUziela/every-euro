@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { monthKey, localDate } from './lib/utils.js';
+import { isDemoMode, useRouting } from './features/routing.ts';
 import { DataProvider } from './api/queries.jsx';
 import Login from './Login.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
@@ -9,31 +9,9 @@ import SpendPage from './pages/spend/SpendPage.jsx';
 import { householdFor } from './api/supabase.js';
 import { useSupabaseClient } from './api/supabase-client/useSupabaseClient.js';
 
-function envelopeRoute(hash) {
-  return hash.match(/^#spend\/(\d{4}-(?:0[1-9]|1[0-2])-01)\/([\w-]+)$/);
-}
-
 function App({ onSignOut }) {
-  const [route, setRoute] = useState(location.hash || '#budget');
-  const [selectedMonth, setMonth] = useState(
-    () => envelopeRoute(location.hash)?.[1] ?? monthKey(localDate()),
-  );
-  useEffect(() => {
-    const onHash = () => {
-      const match = envelopeRoute(location.hash);
-      if (match) setMonth(match[1]);
-      setRoute(location.hash || '#budget');
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  const envelopeId = envelopeRoute(route)?.[2];
-  const yearlyRoute = route.match(/^#yearly(?:\/(\d{4}))?$/);
-  const active = yearlyRoute
-    ? '#yearly'
-    : envelopeId || route === '#spend' || route === '#spend/unassigned'
-      ? '#spend'
-      : '#budget';
+  const { navigation, isYearly, isSpend, pageKey, year, envelopeFilter, selectedMonth, setMonth } =
+    useRouting();
   return (
     <>
       <header>
@@ -42,12 +20,8 @@ function App({ onSignOut }) {
             <b>€</b>Every Euro
           </div>
           <nav>
-            {[
-              ['#budget', 'Budget'],
-              ['#spend', 'Spend'],
-              ['#yearly', 'Yearly plans'],
-            ].map(([href, label]) => (
-              <a key={href} href={href} aria-current={active === href ? 'page' : undefined}>
+            {navigation.map(({ href, label, active }) => (
+              <a key={href} href={href} aria-current={active ? 'page' : undefined}>
                 {label}
               </a>
             ))}
@@ -56,20 +30,14 @@ function App({ onSignOut }) {
         </div>
       </header>
       <main id="page">
-        {active === '#yearly' ? (
-          <YearlyPlansPage
-            key={route}
-            year={Number(yearlyRoute[1]) || Number(selectedMonth.slice(0, 4))}
-          />
-        ) : active === '#spend' ? (
+        {isYearly ? (
+          <YearlyPlansPage key={pageKey} year={year} />
+        ) : isSpend ? (
           <SpendPage
-            key={`${route}:${selectedMonth}`}
+            key={pageKey}
             selectedMonth={selectedMonth}
-            setMonth={(month) => {
-              if (envelopeId) location.hash = '#spend';
-              setMonth(month);
-            }}
-            initialEnvelopeFilter={route === '#spend/unassigned' ? 'unassigned' : envelopeId}
+            setMonth={setMonth}
+            initialEnvelopeFilter={envelopeFilter}
           />
         ) : (
           <BudgetPage selectedMonth={selectedMonth} setMonth={setMonth} />
@@ -140,9 +108,8 @@ function ConnectedApp() {
   );
 }
 
-const demo = new URLSearchParams(location.search).get('demo') === 'true';
 createRoot(document.getElementById('root')).render(
-  demo ? (
+  isDemoMode() ? (
     <DataProvider>
       <App />
     </DataProvider>
