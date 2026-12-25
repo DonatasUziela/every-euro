@@ -1,4 +1,5 @@
 import React from 'react';
+import { routes } from '../../features/routing.ts';
 import { money, sum } from '../../lib/utils.js';
 
 export default function UnmappedSpendingWarning({ expenses, onAddEnvelope, busy }) {
@@ -17,7 +18,7 @@ export default function UnmappedSpendingWarning({ expenses, onAddEnvelope, busy 
       </p>
       {onAddEnvelope && <small>This spending is included in the monthly total.</small>}
       <div className="month-controls" style={{ marginTop: 12 }}>
-        <a className="soft" href="#spend/unassigned">
+        <a className="soft" href={routes.unassigned}>
           Review unassigned spending
         </a>
         {onAddEnvelope && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { routes, navigateToYear } from '../../features/routing.ts';
 import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 import { cents, money } from '../../lib/utils.js';
@@ -6,9 +7,6 @@ import { planTotals } from '../../lib/yearlyPlans.js';
 import './yearly.css';
 
 export default function YearlyPlansPage({ year }) {
-  function setYear(value) {
-    location.hash = '#yearly/' + String(value).padStart(4, '0');
-  }
   const [editing, setEditing] = useState(null);
   const budgets = useBudgets();
   const expenses = useExpenses();
@@ -26,14 +24,14 @@ export default function YearlyPlansPage({ year }) {
             <button
               aria-label="Previous year"
               disabled={year <= 1}
-              onClick={() => setYear(year - 1)}
+              onClick={() => navigateToYear(year - 1)}
             >
               ‹
             </button>
             <button
               aria-label="Next year"
               disabled={year >= 9999}
-              onClick={() => setYear(year + 1)}
+              onClick={() => navigateToYear(year + 1)}
             >
               ›
             </button>
@@ -47,7 +45,7 @@ export default function YearlyPlansPage({ year }) {
       </PageTitle>
       <p>
         Link a plan when adding or editing an envelope in{' '}
-        <a className="soft" href="#budget">
+        <a className="soft" href={routes.budget}>
           Budget
         </a>
         .

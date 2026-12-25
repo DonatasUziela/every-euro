@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { routes } from '../../features/routing.ts';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
 import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
 import { openingBalances } from '../../lib/yearlyPlans.js';
@@ -70,7 +71,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
               >
                 ›
               </button>
-              <a className="primary" href="#spend">
+              <a className="primary" href={routes.spend}>
                 + Add spend
               </a>
             </div>
@@ -138,7 +139,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
             >
               ›
             </button>
-            <a className="primary" href="#spend">
+            <a className="primary" href={routes.spend}>
               + Add spend
             </a>
           </div>
@@ -201,7 +202,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 <div>
                   <a
                     className="envelope-link"
-                    href={`#spend/${selectedMonth}/${id}`}
+                    href={routes.envelope(selectedMonth, id)}
                     aria-label={`View spending for ${e.name}`}
                   >
                     {e.name}
@@ -209,7 +210,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                   {e.description && <small className="description">{e.description}</small>}
                   {e.yearlyPlanId && (
                     <small>
-                      <a className="yearly-link" href={`#yearly/${selectedMonth.slice(0, 4)}`}>
+                      <a className="yearly-link" href={routes.year(selectedMonth.slice(0, 4))}>
                         Yearly plan
                       </a>{' '}
                       · {money(carry)} opening balance
