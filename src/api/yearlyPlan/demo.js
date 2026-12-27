@@ -1,6 +1,11 @@
 import { nextId } from '../demoId.js';
 import { budgets } from '../budget/demoData.js';
-import { plansFor } from './demoData.js';
+import { demoPlans, plansFor } from './demoData.js';
+
+export const loadYearlyPlans = () =>
+  Array.from(demoPlans, ([year, plans]) =>
+    plans.map((plan) => ({ ...plan, year: Number(year) })),
+  ).flat();
 
 export const saveYearlyPlan = async (id, year, plan) => {
   const plans = plansFor(String(year));

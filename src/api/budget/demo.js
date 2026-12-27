@@ -4,6 +4,8 @@ import { expenses } from '../expenses/demoData.js';
 import { plansFor } from '../yearlyPlan/demoData.js';
 import { monthlyShare } from '../../lib/yearlyPlans.js';
 
+export const loadBudgets = () => structuredClone(budgets);
+
 const originalBudget = (budget) => Array.from(budgets.values()).find((b) => b.id === budget.id);
 
 export const createBudget = async (month, previous) => {

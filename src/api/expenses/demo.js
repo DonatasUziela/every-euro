@@ -1,6 +1,9 @@
 import { nextId } from '../demoId.js';
 import { people, expenses } from './demoData.js';
 
+export const loadExpenses = () => structuredClone(expenses);
+export const loadPeople = () => structuredClone(people);
+
 export const createExpense = async (expense) => {
   if (expense.personId === undefined) {
     expense.personId = nextId();

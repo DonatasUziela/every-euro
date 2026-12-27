@@ -3,21 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiContext } from '../provider.jsx';
 import * as supabase from './supabase.js';
 import * as demo from './demo.js';
-import { expenses, people } from './demoData.js';
 
 export function useExpenses() {
   const { client, household } = useContext(ApiContext);
   return useQuery({
     queryKey: ['expenses'],
-    queryFn: () => (client ? supabase.loadExpenses(client, household) : structuredClone(expenses)),
+    queryFn: () => (client ? supabase.loadExpenses(client, household) : demo.loadExpenses()),
   });
 }
 export function usePeople() {
   const { client, household, userId } = useContext(ApiContext);
   return useQuery({
     queryKey: ['people'],
-    queryFn: () =>
-      client ? supabase.loadPeople(client, household, userId) : structuredClone(people),
+    queryFn: () => (client ? supabase.loadPeople(client, household, userId) : demo.loadPeople()),
   });
 }
 

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiContext } from '../provider.jsx';
 import * as supabase from './supabase.js';
 import * as demo from './demo.js';
-import { budgets } from './demoData.js';
 import { useYearlyPlans } from '../yearlyPlan/index.js';
 
 export function useBudgets() {
@@ -11,7 +10,7 @@ export function useBudgets() {
   const plans = useYearlyPlans();
   const query = useQuery({
     queryKey: ['budgets'],
-    queryFn: () => (client ? supabase.loadBudgets(client, household) : structuredClone(budgets)),
+    queryFn: () => (client ? supabase.loadBudgets(client, household) : demo.loadBudgets()),
   });
   const data = useMemo(() => {
     if (!query.data || !plans.data) return undefined;
