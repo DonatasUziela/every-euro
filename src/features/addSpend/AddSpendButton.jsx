@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useBudgets, useMutations, usePeople } from '../../api/queries.jsx';
+import { useContext } from 'react';
+import { ApiContext } from '../../api/provider.jsx';
+import { useBudgets } from '../../api/budget/index.js';
+import { useCreateExpense, usePeople } from '../../api/expenses/index.js';
 import { cents, localDate, monthKey } from '../../lib/utils.js';
 import EnvelopeSelect, { selectedEnvelope } from './EnvelopeSelect.jsx';
 
@@ -24,7 +27,8 @@ function AddSpendModal({ selectedMonth, onClose }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { mutate, isDemo, userId } = useMutations();
+  const { isDemo, userId } = useContext(ApiContext);
+  const createExpense = useCreateExpense();
   const peopleQuery = usePeople();
   const { data: people } = peopleQuery;
   const envelopes = useBudgets().data.get(selectedMonth)?.envelopes;
@@ -47,14 +51,16 @@ function AddSpendModal({ selectedMonth, onClose }) {
     setBusy(true);
     setError('');
     try {
-      await mutate('createExpense', {
-        date: day,
-        envelopeId: selectedEnvelope(envelopes, data),
-        personId,
-        personName,
-        amount: cents(data.get('amount')),
-        comment: data.get('comment').trim() || null,
-      });
+      await createExpense.mutateAsync([
+        {
+          date: day,
+          envelopeId: selectedEnvelope(envelopes, data),
+          personId,
+          personName,
+          amount: cents(data.get('amount')),
+          comment: data.get('comment').trim() || null,
+        },
+      ]);
 
       dialog.current?.close();
     } catch {

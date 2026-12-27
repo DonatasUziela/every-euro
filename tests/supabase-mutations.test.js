@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { supabaseLoaders, supabaseMutations } from '../src/api/supabase.js';
+import {
+  loaders as budgetLoaders,
+  mutations as budgetMutations,
+} from '../src/api/budget/supabase.js';
+import {
+  loaders as expenseLoaders,
+  mutations as expenseMutations,
+} from '../src/api/expenses/supabase.js';
+import { mutations as planMutations, loadYearlyPlans } from '../src/api/yearlyPlan/supabase.js';
+const supabaseLoaders = (...args) => ({ ...budgetLoaders(...args), ...expenseLoaders(...args) });
+const supabaseMutations = (...args) => ({
+  ...budgetMutations(...args),
+  ...expenseMutations(...args),
+  ...planMutations(...args),
+});
 
 function fakeClient(result = { data: [{ id: 'row' }], error: null }) {
   const calls = [];
@@ -207,9 +221,9 @@ test('budget loader keys envelopes by their monthly ID', async () => {
     from: (table) => ({ select: () => ({ eq: async () => ({ data: rows[table], error: null }) }) }),
   };
   const budgets = await supabaseLoaders(client, 'house', 'user').budgets();
-  assert.equal(budgets.yearlyPlans[0].description, 'Train\nHotel');
-  assert.equal(budgets.monthly.get('2026-12-01').description, 'December\nGifts');
-  assert.deepEqual(budgets.monthly.get('2026-12-01').envelopes.get('e'), {
+  assert.equal((await loadYearlyPlans(client, 'house'))[0].description, 'Train\nHotel');
+  assert.equal(budgets.get('2026-12-01').description, 'December\nGifts');
+  assert.deepEqual(budgets.get('2026-12-01').envelopes.get('e'), {
     id: 'e',
     name: 'Other',
     limit: 1000,

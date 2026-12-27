@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { monthKey, monthLabel, adjacentMonth, cents, money } from '../../lib/utils.js';
-import { useExpenses, useBudgets, usePeople, useMutations } from '../../api/queries.jsx';
+import { useBudgets } from '../../api/budget/index.js';
+import {
+  useExpenses,
+  usePeople,
+  useUpdateExpense,
+  useDeleteExpense,
+} from '../../api/expenses/index.js';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 import AddSpendButton from '../../features/addSpend/AddSpendButton.jsx';
 import EnvelopeSelect, { selectedEnvelope } from '../../features/addSpend/EnvelopeSelect.jsx';
 
 export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilter = 'all' }) {
-  const { mutate } = useMutations();
+  const updateExpense = useUpdateExpense();
+  const deleteExpense = useDeleteExpense();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
@@ -111,11 +118,14 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
                     setBusy(true);
                     setError('');
                     try {
-                      await mutate('updateExpense', e.id, {
-                        envelopeId: selectedEnvelope(envelopesFor(e.date), data),
-                        amount: cents(data.get('amount')),
-                        comment: data.get('comment').trim() || null,
-                      });
+                      await updateExpense.mutateAsync([
+                        e.id,
+                        {
+                          envelopeId: selectedEnvelope(envelopesFor(e.date), data),
+                          amount: cents(data.get('amount')),
+                          comment: data.get('comment').trim() || null,
+                        },
+                      ]);
                       setEditingId(null);
                     } catch {
                       setError('Could not update spending. Try again.');
@@ -185,7 +195,7 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
                       setBusy(true);
                       setError('');
                       try {
-                        await mutate('deleteExpense', e.id);
+                        await deleteExpense.mutateAsync([e.id]);
                       } catch {
                         setError('Could not delete spending. Try again.');
                       } finally {

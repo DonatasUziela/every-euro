@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isDemoMode, useRouting } from './features/routing.ts';
-import { DataProvider } from './api/queries.jsx';
+import { DataProvider } from './api/provider.jsx';
 import Login from './Login.jsx';
 import BudgetPage from './pages/budget/BudgetPage.jsx';
 import YearlyPlansPage from './pages/yearly/YearlyPlansPage.jsx';

@@ -2,7 +2,15 @@ import React, { useState } from 'react';
 import AddSpendButton from '../../features/addSpend/AddSpendButton.jsx';
 import { routes } from '../../features/routing.ts';
 import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
-import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
+import {
+  useBudgets,
+  useCreateBudget,
+  useSaveBudgetDescription,
+  useSaveIncome,
+  useSaveEnvelope,
+  useDeleteEnvelope,
+} from '../../api/budget/index.js';
+import { useExpenses } from '../../api/expenses/index.js';
 import { openingBalances } from '../../lib/yearlyPlans.js';
 import EnvelopeEditor from './EnvelopeEditor.jsx';
 import UnmappedSpendingWarning from './UnmappedSpendingWarning.jsx';
@@ -20,7 +28,13 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  const { mutate } = useMutations();
+  const actions = {
+    createBudget: useCreateBudget().mutateAsync,
+    saveBudgetDescription: useSaveBudgetDescription().mutateAsync,
+    saveIncome: useSaveIncome().mutateAsync,
+    saveEnvelope: useSaveEnvelope().mutateAsync,
+    deleteEnvelope: useDeleteEnvelope().mutateAsync,
+  };
   const budgetQuery = useBudgets();
   const expenseQuery = useExpenses();
   const queries = [budgetQuery, expenseQuery];
@@ -34,7 +48,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
     setBusy(true);
     setError('');
     try {
-      await mutate(name, ...args);
+      await actions[name](args);
       return true;
     } catch {
       setError('Could not save your changes. Try again.');
