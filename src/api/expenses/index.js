@@ -1,23 +1,23 @@
 import { useContext } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiContext } from '../provider.jsx';
-import { loaders, mutations } from './supabase.js';
-import { demoMutations } from './demo.js';
+import * as supabase from './supabase.js';
+import * as demo from './demo.js';
 import { expenses, people } from './demoData.js';
 
 export function useExpenses() {
-  const { client, household, userId } = useContext(ApiContext);
+  const { client, household } = useContext(ApiContext);
   return useQuery({
     queryKey: ['expenses'],
-    queryFn: () =>
-      client ? loaders(client, household, userId).expenses() : structuredClone(expenses),
+    queryFn: () => (client ? supabase.loadExpenses(client, household) : structuredClone(expenses)),
   });
 }
 export function usePeople() {
   const { client, household, userId } = useContext(ApiContext);
   return useQuery({
     queryKey: ['people'],
-    queryFn: () => (client ? loaders(client, household, userId).people() : structuredClone(people)),
+    queryFn: () =>
+      client ? supabase.loadPeople(client, household, userId) : structuredClone(people),
   });
 }
 
@@ -26,7 +26,7 @@ export function useCreateExpense() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).createExpense(...args),
+      client ? supabase.createExpense(client, household, ...args) : demo.createExpense(...args),
     onSuccess: () =>
       Promise.all(
         ['expenses', 'people'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
@@ -39,7 +39,7 @@ export function useUpdateExpense() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).updateExpense(...args),
+      client ? supabase.updateExpense(client, household, ...args) : demo.updateExpense(...args),
     onSuccess: () =>
       Promise.all(['expenses'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
@@ -50,7 +50,7 @@ export function useDeleteExpense() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).deleteExpense(...args),
+      client ? supabase.deleteExpense(client, household, ...args) : demo.deleteExpense(...args),
     onSuccess: () =>
       Promise.all(['expenses'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });

@@ -1,20 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  loaders as budgetLoaders,
-  mutations as budgetMutations,
-} from '../src/api/budget/supabase.js';
-import {
-  loaders as expenseLoaders,
-  mutations as expenseMutations,
-} from '../src/api/expenses/supabase.js';
-import { mutations as planMutations, loadYearlyPlans } from '../src/api/yearlyPlan/supabase.js';
-const supabaseLoaders = (...args) => ({ ...budgetLoaders(...args), ...expenseLoaders(...args) });
-const supabaseMutations = (...args) => ({
-  ...budgetMutations(...args),
-  ...expenseMutations(...args),
-  ...planMutations(...args),
-});
+import * as budget from '../src/api/budget/supabase.js';
+import * as expense from '../src/api/expenses/supabase.js';
+import * as yearly from '../src/api/yearlyPlan/supabase.js';
 
 function fakeClient(result = { data: [{ id: 'row' }], error: null }) {
   const calls = [];
@@ -54,7 +42,7 @@ function fakeClient(result = { data: [{ id: 'row' }], error: null }) {
 }
 test('spending records selected household member and converts cents', async () => {
   const client = fakeClient();
-  await supabaseMutations(client, 'house').createExpense({
+  await expense.createExpense(client, 'house', {
     envelopeId: 'env',
     personId: 'other-user',
     amount: 1234,
@@ -78,7 +66,7 @@ test('spending records selected household member and converts cents', async () =
 });
 test('spending can be saved without a comment', async () => {
   const client = fakeClient();
-  await supabaseMutations(client, 'house').createExpense({
+  await expense.createExpense(client, 'house', {
     envelopeId: 'env',
     personId: 'user',
     amount: 100,
@@ -88,7 +76,7 @@ test('spending can be saved without a comment', async () => {
 });
 test('spending edits update envelope, amount and comment within the household', async () => {
   const client = fakeClient();
-  await supabaseMutations(client, 'house').updateExpense('expense', {
+  await expense.updateExpense(client, 'house', 'expense', {
     amount: 1234,
     envelopeId: 'env',
     comment: null,
@@ -101,7 +89,7 @@ test('spending edits update envelope, amount and comment within the household', 
     ['select', 'id'],
   ]);
   await assert.rejects(
-    supabaseMutations(fakeClient({ data: [], error: null }), 'house').updateExpense('missing', {
+    expense.updateExpense(fakeClient({ data: [], error: null }), 'house', 'missing', {
       amount: 100,
       comment: 'Updated',
     }),
@@ -138,7 +126,7 @@ test('spending loader returns comments and preserves older empty comments', asyn
       };
     },
   };
-  const expenses = await supabaseLoaders(client, 'house', 'user').expenses();
+  const expenses = await expense.loadExpenses(client, 'house');
   assert.equal(expenses[0].envelopeId, 'env');
   assert.deepEqual(
     expenses.map((expense) => expense.comment),
@@ -147,8 +135,7 @@ test('spending loader returns comments and preserves older empty comments', asyn
 });
 test('envelope and budget operations send household and relationship IDs', async () => {
   const client = fakeClient();
-  const mutations = supabaseMutations(client, 'house');
-  await mutations.saveEnvelope({ id: 'budget' }, 'monthly', {
+  await budget.saveEnvelope(client, 'house', { id: 'budget' }, 'monthly', {
     name: 'Food',
     limit: 1050,
   });
@@ -160,7 +147,7 @@ test('envelope and budget operations send household and relationship IDs', async
     ['eq', 'id', 'monthly'],
     ['select', 'id'],
   ]);
-  await mutations.createBudget('2027-01-01', { id: 'previous' });
+  await budget.createBudget(client, 'house', '2027-01-01', { id: 'previous' });
   assert.deepEqual(client.calls.at(-1), [
     'rpc',
     'create_month_budget',
@@ -169,7 +156,9 @@ test('envelope and budget operations send household and relationship IDs', async
 });
 test('writes surface errors and updates must match a visible row', async () => {
   await assert.rejects(
-    supabaseMutations(fakeClient({ data: null, error: new Error('denied') }), 'h').saveEnvelope(
+    budget.saveEnvelope(
+      fakeClient({ data: null, error: new Error('denied') }),
+      'h',
       { id: 'b' },
       null,
       { name: 'Food', limit: 500 },
@@ -177,17 +166,20 @@ test('writes surface errors and updates must match a visible row', async () => {
     /denied/,
   );
   await assert.rejects(
-    supabaseMutations(fakeClient({ data: [], error: null }), 'h').saveIncome({ id: 'b' }, 500),
+    budget.saveIncome(fakeClient({ data: [], error: null }), 'h', { id: 'b' }, 500),
     /No matching record/,
   );
 });
 
 test('spending can be created without an envelope and unassigned later', async () => {
   const client = fakeClient();
-  const mutations = supabaseMutations(client, 'house');
-  await mutations.createExpense({ personId: 'user', amount: 100, date: '2026-12-19' });
+  await expense.createExpense(client, 'house', {
+    personId: 'user',
+    amount: 100,
+    date: '2026-12-19',
+  });
   assert.equal(client.calls[1][1].monthly_envelope_id, null);
-  await mutations.updateExpense('expense', { amount: 100, envelopeId: null });
+  await expense.updateExpense(client, 'house', 'expense', { amount: 100, envelopeId: null });
   assert.equal(client.calls[3][1].monthly_envelope_id, null);
 });
 
@@ -220,8 +212,8 @@ test('budget loader keys envelopes by their monthly ID', async () => {
   const client = {
     from: (table) => ({ select: () => ({ eq: async () => ({ data: rows[table], error: null }) }) }),
   };
-  const budgets = await supabaseLoaders(client, 'house', 'user').budgets();
-  assert.equal((await loadYearlyPlans(client, 'house'))[0].description, 'Train\nHotel');
+  const budgets = await budget.loadBudgets(client, 'house');
+  assert.equal((await yearly.loadYearlyPlans(client, 'house'))[0].description, 'Train\nHotel');
   assert.equal(budgets.get('2026-12-01').description, 'December\nGifts');
   assert.deepEqual(budgets.get('2026-12-01').envelopes.get('e'), {
     id: 'e',
@@ -235,7 +227,7 @@ test('budget loader keys envelopes by their monthly ID', async () => {
 test('monthly descriptions are saved and cleared independently of income', async () => {
   for (const description of ['Rent\nUtilities', null]) {
     const client = fakeClient();
-    await supabaseMutations(client, 'house').saveBudgetDescription({ id: 'b' }, description);
+    await budget.saveBudgetDescription(client, 'house', { id: 'b' }, description);
     assert.deepEqual(client.calls, [
       ['from', 'monthly_budgets'],
       ['update', { description }],
@@ -248,11 +240,10 @@ test('monthly descriptions are saved and cleared independently of income', async
 
 test('yearly descriptions can be created and cleared on the plan', async () => {
   const client = fakeClient();
-  const mutations = supabaseMutations(client, 'house');
   const plan = { name: 'Trip', target: 12000, initial: 0, description: 'Train\nHotel' };
-  await mutations.saveYearlyPlan(null, 2026, plan);
+  await yearly.saveYearlyPlan(client, 'house', null, 2026, plan);
   assert.equal(client.calls[1][1].description, plan.description);
-  await mutations.saveYearlyPlan('p', 2026, { ...plan, description: null });
+  await yearly.saveYearlyPlan(client, 'house', 'p', 2026, { ...plan, description: null });
   assert.equal(client.calls[3][1].description, null);
 });
 
@@ -260,7 +251,7 @@ test('linked envelope edits only write to the monthly envelope', async () => {
   for (const description of ['Local\nnotes', null]) {
     const client = fakeClient();
     const envelope = { name: 'Tickets', limit: 1000, yearlyPlanId: 'p', description };
-    await supabaseMutations(client, 'house').saveEnvelope({ id: 'b' }, 'e', envelope);
+    await budget.saveEnvelope(client, 'house', { id: 'b' }, 'e', envelope);
     assert.deepEqual(client.calls, [
       ['from', 'monthly_envelopes'],
       ['update', { name: 'Tickets', planned_amount: 10, yearly_plan_id: 'p', description }],

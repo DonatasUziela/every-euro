@@ -1,8 +1,8 @@
 import { useContext, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiContext } from '../provider.jsx';
-import { loaders, mutations } from './supabase.js';
-import { demoMutations } from './demo.js';
+import * as supabase from './supabase.js';
+import * as demo from './demo.js';
 import { budgets } from './demoData.js';
 import { useYearlyPlans } from '../yearlyPlan/index.js';
 
@@ -11,7 +11,7 @@ export function useBudgets() {
   const plans = useYearlyPlans();
   const query = useQuery({
     queryKey: ['budgets'],
-    queryFn: () => (client ? loaders(client, household).budgets() : structuredClone(budgets)),
+    queryFn: () => (client ? supabase.loadBudgets(client, household) : structuredClone(budgets)),
   });
   const data = useMemo(() => {
     if (!query.data || !plans.data) return undefined;
@@ -38,7 +38,7 @@ export function useCreateBudget() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).createBudget(...args),
+      client ? supabase.createBudget(client, household, ...args) : demo.createBudget(...args),
     onSuccess: () =>
       Promise.all(['budgets'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
@@ -49,7 +49,9 @@ export function useSaveBudgetDescription() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).saveBudgetDescription(...args),
+      client
+        ? supabase.saveBudgetDescription(client, household, ...args)
+        : demo.saveBudgetDescription(...args),
     onSuccess: () =>
       Promise.all(['budgets'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
@@ -60,7 +62,7 @@ export function useSaveIncome() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).saveIncome(...args),
+      client ? supabase.saveIncome(client, household, ...args) : demo.saveIncome(...args),
     onSuccess: () =>
       Promise.all(['budgets'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
@@ -71,7 +73,7 @@ export function useSaveEnvelope() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).saveEnvelope(...args),
+      client ? supabase.saveEnvelope(client, household, ...args) : demo.saveEnvelope(...args),
     onSuccess: () =>
       Promise.all(['budgets'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
@@ -82,7 +84,7 @@ export function useDeleteEnvelope() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args) =>
-      (client ? mutations(client, household) : demoMutations()).deleteEnvelope(...args),
+      client ? supabase.deleteEnvelope(client, household, ...args) : demo.deleteEnvelope(...args),
     onSuccess: () =>
       Promise.all(['budgets'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
