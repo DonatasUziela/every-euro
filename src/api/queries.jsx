@@ -1,12 +1,11 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { monthlyShare } from '../lib/yearlyPlans.js';
 import * as demo from './demoData.js';
 import { supabaseLoaders, supabaseMutations } from './supabase.js';
@@ -20,18 +19,19 @@ function plansFor(month) {
 for (const [month, budget] of demo.budgets) budget.yearlyPlans = plansFor(month);
 
 const loaders = Object.fromEntries(
-  ['expenses', 'people'].map((name) => [name, async () => demo[name]]),
+  ['expenses', 'people'].map((name) => [name, async () => structuredClone(demo[name])]),
 );
 loaders.budgets = async () => ({
-  monthly: demo.budgets,
+  monthly: structuredClone(demo.budgets),
   yearlyPlans: Array.from(demoPlans, ([year, plans]) =>
     plans.map((plan) => ({ ...plan, year: Number(year) })),
   ).flat(),
 });
 const DataContext = createContext(null);
-const pending = { data: undefined, isLoading: true, error: null };
 
 function demoMutations() {
+  const originalBudget = (budget) =>
+    Array.from(demo.budgets.values()).find((b) => b.id === budget.id);
   return {
     saveYearlyPlan: async (id, year, plan) => {
       const plans = plansFor(String(year));
@@ -93,18 +93,18 @@ function demoMutations() {
       });
     },
     saveBudgetDescription: async (budget, description) => {
-      budget.description = description;
+      originalBudget(budget).description = description;
     },
     saveIncome: async (budget, income) => {
-      budget.income = income;
+      originalBudget(budget).income = income;
     },
     saveEnvelope: async (budget, id, envelope) => {
       const key = id ?? demo.nextId();
-      budget.envelopes.set(key, { id: key, ...envelope });
+      originalBudget(budget).envelopes.set(key, { id: key, ...envelope });
     },
     deleteEnvelope: async (budget, id) => {
       if (demo.expenses.some((e) => e.envelopeId === id)) throw new Error('Envelope in use');
-      budget.envelopes.delete(id);
+      originalBudget(budget).envelopes.delete(id);
     },
   };
 }
@@ -122,73 +122,55 @@ const resources = {
 };
 
 export function DataProvider({ children, client, household, userId }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+      }),
+  );
   const source = useMemo(
     () => (client ? supabaseLoaders(client, household, userId) : loaders),
     [client, household, userId],
   );
-  const mutations = client ? supabaseMutations(client, household) : demoMutations();
-  const [queries, setQueries] = useState({});
-  const requests = useRef({});
-  const ensureLoaded = useCallback(
-    (name) => {
-      if (requests.current[name]) return;
-      requests.current[name] = Promise.resolve()
-        .then(source[name])
-        .then(
-          (data) =>
-            setQueries((current) => ({
-              ...current,
-              [name]: { data, isLoading: false, error: null },
-            })),
-          (error) =>
-            setQueries((current) => ({
-              ...current,
-              [name]: { data: undefined, isLoading: false, error },
-            })),
-        );
-    },
-    [source],
+  const mutations = useMemo(
+    () => (client ? supabaseMutations(client, household) : demoMutations()),
+    [client, household],
   );
-  async function mutate(name, ...args) {
-    await mutations[name](...args);
-    const resource = resources[name];
-    // Keep the last data visible while refreshing; a failed refresh is not a failed write.
-    try {
-      const data = await source[resource]();
-      setQueries((current) => ({
-        ...current,
-        [resource]: { data, isLoading: false, error: null },
-      }));
-    } catch (error) {
-      setQueries((current) => ({
-        ...current,
-        [resource]: { data: undefined, isLoading: false, error },
-      }));
-    }
-  }
   return (
-    <DataContext.Provider value={{ queries, ensureLoaded, mutate, isDemo: !client, userId }}>
-      {children}
-    </DataContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <DataContext.Provider value={{ source, mutations, isDemo: !client, userId }}>
+        {children}
+      </DataContext.Provider>
+    </QueryClientProvider>
   );
 }
-function useQuery(name) {
-  const context = useContext(DataContext);
-  if (!context) throw new Error('DataProvider is required');
-  const { queries, ensureLoaded } = context;
-  useEffect(() => {
-    ensureLoaded(name);
-  }, [ensureLoaded, name]);
-  return queries[name] || pending;
-}
-export function useMutations() {
+function useDataContext() {
   const context = useContext(DataContext);
   if (!context) throw new Error('DataProvider is required');
   return context;
 }
+function useResource(name) {
+  const { source } = useDataContext();
+  return useQuery({ queryKey: [name], queryFn: source[name] });
+}
+export function useMutations() {
+  const { mutations, isDemo, userId } = useDataContext();
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ name, args }) => mutations[name](...args),
+    onSuccess: async (_data, { name }) => {
+      const affected = [resources[name]];
+      if (name === 'createExpense') affected.push('people');
+      await Promise.all(
+        affected.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })),
+      );
+    },
+  });
+  return { mutate: (name, ...args) => mutation.mutateAsync({ name, args }), isDemo, userId };
+}
 export function useBudgets() {
-  const query = useQuery('budgets');
+  const query = useResource('budgets');
   return { ...query, data: query.data?.monthly, yearlyPlans: query.data?.yearlyPlans };
 }
-export const useExpenses = () => useQuery('expenses');
-export const usePeople = () => useQuery('people');
+export const useExpenses = () => useResource('expenses');
+export const usePeople = () => useResource('people');
