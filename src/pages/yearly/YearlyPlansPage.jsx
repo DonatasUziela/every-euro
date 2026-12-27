@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { routes, navigateToYear } from '../../features/routing.ts';
-import { useBudgets, useExpenses, useMutations } from '../../api/queries.jsx';
+import { useBudgets } from '../../api/budget/index.js';
+import { useExpenses } from '../../api/expenses/index.js';
+import {
+  useYearlyPlans,
+  useSaveYearlyPlan,
+  useDeleteYearlyPlan,
+} from '../../api/yearlyPlan/index.js';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
 import { cents, money } from '../../lib/utils.js';
 import { planTotals } from '../../lib/yearlyPlans.js';
@@ -10,9 +16,11 @@ export default function YearlyPlansPage({ year }) {
   const [editing, setEditing] = useState(null);
   const budgets = useBudgets();
   const expenses = useExpenses();
-  if (budgets.error || expenses.error) return <p role="alert">Could not load yearly plans.</p>;
-  if (budgets.isLoading || expenses.isLoading) return <p>Loading…</p>;
-  const plans = budgets.yearlyPlans
+  const yearlyPlans = useYearlyPlans();
+  if (budgets.error || expenses.error || yearlyPlans.error)
+    return <p role="alert">Could not load yearly plans.</p>;
+  if (budgets.isLoading || expenses.isLoading || yearlyPlans.isLoading) return <p>Loading…</p>;
+  const plans = yearlyPlans.data
     .filter((p) => p.year === year)
     .sort((a, b) => a.name.localeCompare(b.name));
   const totals = planTotals(budgets.data, expenses.data, plans, year);
@@ -137,14 +145,19 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { mutate } = useMutations();
+  const savePlan = useSaveYearlyPlan();
+  const deletePlan = useDeleteYearlyPlan();
   useEffect(() => {
     dialog.current.showModal();
   }, []);
   async function submit(action, fields) {
     setBusy(true);
     try {
-      await mutate(action, plan.id, year, fields);
+      await (action === 'saveYearlyPlan' ? savePlan : deletePlan).mutateAsync([
+        plan.id,
+        year,
+        fields,
+      ]);
       onClose();
     } catch (err) {
       setError(
