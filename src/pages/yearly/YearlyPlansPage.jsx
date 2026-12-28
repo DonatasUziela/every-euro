@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MoneyInput from '../../features/moneyInput/MoneyInput.jsx';
+import { parseMoney } from '../../features/moneyInput/moneyInput.js';
 import { routes, navigateToYear } from '../../features/routing.ts';
 import { useBudgets } from '../../api/budget/index.js';
 import { useExpenses } from '../../api/expenses/index.js';
@@ -8,7 +10,7 @@ import {
   useDeleteYearlyPlan,
 } from '../../api/yearlyPlan/index.js';
 import PageTitle from '../../features/pageTitle/PageTitle.jsx';
-import { cents, money } from '../../lib/utils.js';
+import { money } from '../../lib/utils.js';
 import { planTotals } from '../../lib/yearlyPlans.js';
 import './yearly.css';
 
@@ -177,8 +179,8 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
     submit('saveYearlyPlan', {
       name,
       description: data.get('description').trim() || null,
-      target: cents(data.get('target')),
-      initial: cents(data.get('initial')),
+      target: parseMoney(data.get('target')),
+      initial: parseMoney(data.get('initial')),
     });
   }
   function remove() {
@@ -217,27 +219,11 @@ function PlanEditor({ plan, plans, year, months, onClose }) {
         </label>
         <label>
           Yearly target (€)
-          <input
-            name="target"
-            type="number"
-            step=".01"
-            min={0}
-            max={999999999}
-            required
-            defaultValue={plan.id ? plan.target / 100 : ''}
-          />
+          <MoneyInput name="target" defaultValue={plan.id ? plan.target / 100 : ''} />
         </label>
         <label>
           Initial savings (€)
-          <input
-            name="initial"
-            type="number"
-            step=".01"
-            min={0}
-            max={999999999}
-            required
-            defaultValue={(plan.initial ?? 0) / 100}
-          />
+          <MoneyInput name="initial" defaultValue={(plan.initial ?? 0) / 100} />
         </label>
         <small>
           New monthly allocations default to 1/12 of the target. Existing envelope names and

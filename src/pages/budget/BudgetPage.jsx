@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import MoneyInput from '../../features/moneyInput/MoneyInput.jsx';
+import { parseMoney } from '../../features/moneyInput/moneyInput.js';
 import AddSpendButton from '../../features/addSpend/AddSpendButton.jsx';
 import { routes } from '../../features/routing.ts';
-import { adjacentMonth, monthLabel, money, cents, sum, monthKey } from '../../lib/utils.js';
+import { adjacentMonth, monthLabel, money, sum, monthKey } from '../../lib/utils.js';
 import {
   useBudgets,
   useCreateBudget,
@@ -259,15 +261,9 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
       <div className="panel line" style={{ marginTop: 20 }}>
         <label>
           Monthly income (€)
-          <input
+          <MoneyInput
             key={`${selectedMonth}:${plan.income}`}
             id="income"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={999999999}
-            step=".01"
-            required
             defaultValue={plan.income / 100}
             disabled={busy}
             onBlur={async (event) => {
@@ -276,7 +272,7 @@ export default function BudgetPage({ selectedMonth, setMonth }) {
                 setError('Enter a non-negative euro amount with up to two decimal places.');
                 return;
               }
-              const value = cents(el.value);
+              const value = parseMoney(el.value);
               if (value !== plan.income && !(await perform('saveIncome', plan, value)))
                 el.value = plan.income / 100;
             }}
