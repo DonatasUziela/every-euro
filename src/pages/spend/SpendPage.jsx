@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { monthKey, monthLabel, adjacentMonth, cents, money } from '../../lib/utils.js';
+import MoneyInput, { parseMoney } from '../../features/MoneyInput/index.js';
+import { monthKey, monthLabel, adjacentMonth, money } from '../../lib/utils.js';
 import { useBudgets } from '../../api/budget/index.js';
 import {
   useExpenses,
@@ -122,7 +123,7 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
                         e.id,
                         {
                           envelopeId: selectedEnvelope(envelopesFor(e.date), data),
-                          amount: cents(data.get('amount')),
+                          amount: parseMoney(data.get('amount')),
                           comment: data.get('comment').trim() || null,
                         },
                       ]);
@@ -136,16 +137,7 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
                 >
                   <label>
                     Amount (€)
-                    <input
-                      name="amount"
-                      type="number"
-                      inputMode="decimal"
-                      min={0.01}
-                      max={999999999}
-                      step=".01"
-                      required
-                      defaultValue={(e.amount / 100).toFixed(2)}
-                    />
+                    <MoneyInput positive name="amount" defaultValue={(e.amount / 100).toFixed(2)} />
                   </label>
                   <EnvelopeSelect envelopes={envelopesFor(e.date)} value={e.envelopeId} />
                   <label>

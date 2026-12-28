@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MoneyInput, { parseMoney } from '../MoneyInput/index.js';
 import { useContext } from 'react';
 import { ApiContext } from '../../api/provider.jsx';
 import { useBudgets } from '../../api/budget/index.js';
 import { useCreateExpense, usePeople } from '../../api/expenses/index.js';
-import { cents, localDate, monthKey } from '../../lib/utils.js';
+import { localDate, monthKey } from '../../lib/utils.js';
 import EnvelopeSelect, { selectedEnvelope } from './EnvelopeSelect.jsx';
 
 export default function AddSpendButton({ selectedMonth }) {
@@ -57,7 +58,7 @@ function AddSpendModal({ selectedMonth, onClose }) {
           envelopeId: selectedEnvelope(envelopes, data),
           personId,
           personName,
-          amount: cents(data.get('amount')),
+          amount: parseMoney(data.get('amount')),
           comment: data.get('comment').trim() || null,
         },
       ]);
@@ -82,16 +83,7 @@ function AddSpendModal({ selectedMonth, onClose }) {
         <h2 id="add-spend-title">Add spend</h2>
         <label>
           Amount (€)
-          <input
-            name="amount"
-            type="number"
-            inputMode="decimal"
-            min={0.01}
-            max={999999999}
-            step=".01"
-            required
-            defaultValue=""
-          />
+          <MoneyInput positive name="amount" />
         </label>
         <label>
           Date

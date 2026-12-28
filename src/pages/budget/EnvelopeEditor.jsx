@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MoneyInput, { parseMoney } from '../../features/MoneyInput/index.js';
 import { routes } from '../../features/routing.ts';
-import { cents } from '../../lib/utils.js';
 
 import { monthlyShare } from '../../lib/yearlyPlans.js';
 
@@ -50,7 +50,7 @@ export default function EnvelopeEditor({
     onSave(id, {
       name,
       description: data.get('description').trim() || null,
-      limit: cents(data.get('amount')),
+      limit: parseMoney(data.get('amount')),
       yearlyPlanId: linked?.id ?? null,
     });
   }
@@ -109,14 +109,8 @@ export default function EnvelopeEditor({
         </label>
         <label>
           Planned this month (€)
-          <input
+          <MoneyInput
             name="amount"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={999999999}
-            step=".01"
-            required
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
