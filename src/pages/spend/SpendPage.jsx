@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import MoneyInput from '../../features/moneyInput/MoneyInput.jsx';
-import { parseMoney } from '../../features/moneyInput/moneyInput.js';
+import MoneyInput, { parseMoney } from '../../features/MoneyInput/index.js';
 import { monthKey, monthLabel, adjacentMonth, money } from '../../lib/utils.js';
 import { useBudgets } from '../../api/budget/index.js';
 import {

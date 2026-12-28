@@ -1,5 +1,5 @@
 import React from 'react';
-import { moneyError } from './moneyInput.js';
+import { moneyError } from './utils.jsx';
 
 export default function MoneyInput({ positive = false, ...props }) {
   function validate(input) {

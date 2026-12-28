@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moneyError, parseMoney } from '../src/features/moneyInput/moneyInput.js';
+import { createServer } from 'vite';
+
+const server = await createServer({
+  server: { middlewareMode: true },
+  appType: 'custom',
+  optimizeDeps: { noDiscovery: true },
+});
+const { moneyError, parseMoney } = await server
+  .ssrLoadModule('/src/features/MoneyInput/utils.jsx')
+  .finally(() => server.close());
 
 test('localized euro amounts convert to integer cents', () => {
   for (const separator of [',', '.', '٫']) {
