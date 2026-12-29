@@ -19,7 +19,8 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
     [error, setError] = useState(''),
     [editingId, setEditingId] = useState(null),
     [envelopeFilter, setEnvelopeFilter] = useState(initialEnvelopeFilter),
-    [memberFilter, setMemberFilter] = useState('all');
+    [memberFilter, setMemberFilter] = useState('all'),
+    [sortOrder, setSortOrder] = useState('date');
   const expenseQuery = useExpenses();
   const budgetQuery = useBudgets();
   const peopleQuery = usePeople();
@@ -41,6 +42,8 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
     if (envelopeFilter === 'unassigned') return expense.envelopeId == null;
     return String(expense.envelopeId) === envelopeFilter;
   });
+  if (sortOrder === 'amount-desc') filteredExpenses.sort((a, b) => b.amount - a.amount);
+  if (sortOrder === 'amount-asc') filteredExpenses.sort((a, b) => a.amount - b.amount);
   const total = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
   return (
     <>
@@ -102,6 +105,14 @@ export default function SpendPage({ selectedMonth, setMonth, initialEnvelopeFilt
                 {name}
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          Sort by
+          <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}>
+            <option value="date">Date (newest first)</option>
+            <option value="amount-desc">Amount (highest first)</option>
+            <option value="amount-asc">Amount (lowest first)</option>
           </select>
         </label>
       </div>
